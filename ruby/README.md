@@ -1,3 +1,10 @@
-# zser.rb
+# zser.rb [![Latest Version][gem-shield]][gem-link] [![Build Status][build-image]][build-link] [![MIT licensed][license-image]][license-link]
 
-A Ruby implementation of the zser serialization format
+[gem-shield]: https://badge.fury.io/rb/zser.svg
+[gem-link]: https://rubygems.org/gems/zser
+[build-image]: https://secure.travis-ci.org/zcred/zser.svg?branch=master
+[build-link]: http://travis-ci.org/zcred/zser
+[license-image]: https://img.shields.io/badge/license-MIT-blue.svg
+[license-link]: https://github.com/zcred/zser/blob/master/LICENSE.txt
+
+Ruby implementation of the zser serialization format
