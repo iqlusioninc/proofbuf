@@ -20,7 +20,7 @@
             }
         },
         {
-            "name:s": "Trucated varint",
+            "name:s": "Truncated varint",
             "description:s": "Field identifier 1 with varint wiretype, but no value",
             "success:b": false,
             "encoded:d16": "08"

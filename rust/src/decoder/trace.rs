@@ -3,7 +3,7 @@
 /// Trace a decoding event
 macro_rules! trace {
     ($decoder:expr, $c:expr, $msg:expr, $($arg:tt)*) => {
-        let mut prefix: heapless::String<heapless::consts::U128> = heapless::String::new();
+        let mut prefix: heapless::String<128> = heapless::String::new();
         for _ in 0..$decoder.depth() {
             prefix.push($c).unwrap();
         }

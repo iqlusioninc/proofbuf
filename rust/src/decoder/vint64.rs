@@ -44,7 +44,7 @@ impl Decoder {
 
         if input.len() < remaining {
             let new_pos = self.pos.checked_add(input.len()).unwrap();
-            self.buffer[self.pos..new_pos].copy_from_slice(*input);
+            self.buffer[self.pos..new_pos].copy_from_slice(input);
             self.pos = new_pos;
             *input = &[];
         } else {

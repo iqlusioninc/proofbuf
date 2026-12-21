@@ -1,4 +1,4 @@
-//! Built-in message types: Veriform's "standard library".
+//! Built-in message types: Proofbuf's "standard library".
 //!
 //! These are the equivalent of Protobufs' "well-known types"
 

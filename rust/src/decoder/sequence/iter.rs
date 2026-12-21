@@ -8,7 +8,7 @@ use crate::{
 use core::marker::PhantomData;
 use digest::Digest;
 
-/// Sequence iterator: iterates over a sequence of values in a Veriform
+/// Sequence iterator: iterates over a sequence of values in a Proofbuf
 /// message, decoding each one.
 pub struct Iter<'a, 'b, T, D: Digest> {
     /// Sequence decoder
@@ -64,7 +64,7 @@ where
             .decode_message(&mut input)
             .and_then(|msg_bytes| {
                 self.decoder.push()?;
-                let msg = T::decode(&mut self.decoder, msg_bytes)?;
+                let msg = T::decode(self.decoder, msg_bytes)?;
 
                 if let Some(digest) = self.decoder.pop() {
                     self.seq_decoder().hash_message_digest(&digest)?;

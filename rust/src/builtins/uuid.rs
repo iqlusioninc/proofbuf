@@ -1,6 +1,6 @@
 //! Universally unique identifiers.
 //!
-//! In Veriform these are encoded as:
+//! In Proofbuf these are encoded as:
 //!
 //! ```text
 //! message UUID {

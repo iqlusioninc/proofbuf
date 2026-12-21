@@ -1,4 +1,4 @@
-//! Support for the `#[field(...)] attribute
+//! Support for the `#[field(...)]` attribute
 
 use darling::{FromField, FromVariant};
 use proc_macro2::TokenStream;
@@ -13,7 +13,7 @@ use syn::Ident;
 /// # Example
 ///
 /// ```ignore
-/// #[derive(Message, Debug, Eq, PartialEq)]
+/// #[derive(proofbuf::Message, Debug, Eq, PartialEq)]
 /// pub struct ExampleMessageA {
 ///     #[field(tag = 0, wire_type = "uint64", critical = true)]
 ///     pub uint64_field: u64,
@@ -22,11 +22,11 @@ use syn::Ident;
 ///     pub sint64_field: i64,
 ///
 ///     #[field(tag = 2, wire_type = "sequence", critical = true, max = 8)]
-///     pub msg_sequence_field: Vec<ExampleMessageB>,
+///     pub msg_sequence_field: heapless::Vec<ExampleMessageB, 8>,
 /// }
 /// ```
 ///
-/// [`Message`]: https://docs.rs/veriform/latest/veriform/derive.Message.html
+/// [`Message`]: https://docs.rs/proofbuf/latest/proofbuf/derive.Message.html
 #[derive(Debug, FromField, FromVariant)]
 #[darling(attributes(field))]
 pub(crate) struct Attrs {
@@ -40,20 +40,26 @@ pub(crate) struct Attrs {
     #[darling(default)]
     critical: bool,
 
+    // Accept the remaining field attributes in existing schemas. The macro
+    // parses them but does not yet enforce these constraints.
     /// Is this field optional?
     #[darling(default)]
+    #[allow(dead_code)]
     optional: bool,
 
     /// Size of a fixed-size field
     #[darling(default)]
+    #[allow(dead_code)]
     size: Option<usize>,
 
     /// Minimum size of a variable-sized field
     #[darling(default)]
+    #[allow(dead_code)]
     min: Option<usize>,
 
     /// Maximum size of a variable-sized field
     #[darling(default)]
+    #[allow(dead_code)]
     max: Option<usize>,
 }
 
@@ -74,7 +80,7 @@ impl Attrs {
     }
 }
 
-/// Wire type identifiers for Veriform types
+/// Wire type identifiers for Proofbuf types
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub(crate) enum WireType {
     /// `bool`: boolean values - these are actually modeled as two different
@@ -94,7 +100,7 @@ pub(crate) enum WireType {
     /// `string`: Unicode string
     String,
 
-    /// `message`: nested Veriform message
+    /// `message`: nested Proofbuf message
     Message,
 
     /// `sequence`: sequences of other types (a.k.a. lists, arrays)
@@ -139,17 +145,11 @@ impl WireType {
 
     /// Is this [`WireType`] a `Message`?
     pub fn is_message(self) -> bool {
-        match self {
-            WireType::Message => true,
-            _ => false,
-        }
+        self == WireType::Message
     }
 
     /// Is this [`WireType`] a `Sequence`?
     pub fn is_sequence(self) -> bool {
-        match self {
-            WireType::Sequence => true,
-            _ => false,
-        }
+        self == WireType::Sequence
     }
 }

@@ -3,10 +3,10 @@
 // TODO(tarcieri): refactor/DRY out message/sequence hashers into this module
 
 use crate::field::{Tag, WireType};
-use digest::{generic_array::GenericArray, Digest};
+use digest::Digest;
 
 /// Output of a given digest algorithm
-pub type DigestOutput<D> = GenericArray<u8, <D as Digest>::OutputSize>;
+pub type DigestOutput<D> = digest::Output<D>;
 
 /// Verihash prefix used by tags (unsigned integer)
 // TODO(tarcieri): support string tags?

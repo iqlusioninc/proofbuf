@@ -1,4 +1,4 @@
-//! Veriform sequence decoder state machine
+//! Proofbuf sequence decoder state machine
 
 use crate::{
     decoder::{

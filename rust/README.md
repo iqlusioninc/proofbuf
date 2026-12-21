@@ -1,12 +1,24 @@
-# veriform.rs [![Latest Version][crate-image]][crate-link] [![Docs][docs-image]][docs-link] [![Apache 2.0 Licensed][license-image]][license-link] ![MSRV][msrv-image] [![Build Status][build-image]][build-link]
+# Proofbuf
 
-Rust implementation of **Veriform**: a cryptographically verifiable data
-serialization format inspired by Protocol Buffers, useful for things like
-credentials, transparency logs, and "blockchain" applications.
+[![Latest Version][crate-image]][crate-link] [![Docs][docs-image]][docs-link] [![Apache 2.0 Licensed][license-image]][license-link] ![MSRV][msrv-image] [![Build Status][build-image]][build-link]
 
-For more information, see the [toplevel README.md].
+**Like Protocol Buffers, but for signed data.**
 
-[Documentation][docs-link]
+Proofbuf is an experimental binary format for structured data. This crate
+provides a zero-copy decoder, an encoder, and a `Message` derive macro.
+The decoder computes a structured digest as it reads a message. Your
+application handles signing and verification.
+
+```toml
+[dependencies]
+proofbuf = "0.2"
+```
+
+The default features include SHA-256 and the derive macro. For `no_std`,
+disable default features and enable `sha2` and `proofbuf_derive`.
+
+The wire format and API may change. See the [API documentation][docs-link]
+for a working example and the [draft specification] for the design.
 
 ## Copyright
 
@@ -32,16 +44,16 @@ without any additional terms or conditions.
 
 [//]: # (badges)
 
-[crate-image]: https://img.shields.io/crates/v/veriform.svg
-[crate-link]: https://crates.io/crates/veriform
-[docs-image]: https://docs.rs/veriform/badge.svg
-[docs-link]: https://docs.rs/veriform/
+[crate-image]: https://img.shields.io/crates/v/proofbuf.svg
+[crate-link]: https://crates.io/crates/proofbuf
+[docs-image]: https://docs.rs/proofbuf/badge.svg
+[docs-link]: https://docs.rs/proofbuf/
 [license-image]: https://img.shields.io/badge/license-Apache2.0-blue.svg
-[license-link]: https://github.com/iqlusioninc/veriform/blob/develop/LICENSE
-[msrv-image]: https://img.shields.io/badge/rustc-1.40+-blue.svg
-[build-image]: https://github.com/iqlusioninc/veriform/workflows/Rust/badge.svg?branch=develop&event=push
-[build-link]: https://github.com/iqlusioninc/veriform/actions?query=workflow%3ARust
+[license-link]: https://github.com/iqlusioninc/proofbuf/blob/main/LICENSE
+[msrv-image]: https://img.shields.io/badge/rustc-1.88+-blue.svg
+[build-image]: https://github.com/iqlusioninc/proofbuf/actions/workflows/rust.yml/badge.svg?branch=main
+[build-link]: https://github.com/iqlusioninc/proofbuf/actions/workflows/rust.yml
 
 [//]: # (general links)
 
-[toplevel README.md]: https://github.com/iqlusioninc/veriform/blob/develop/README.md
+[draft specification]: https://github.com/iqlusioninc/proofbuf/blob/main/spec/draft-proofbuf-spec.md

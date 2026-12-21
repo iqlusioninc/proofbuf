@@ -9,7 +9,6 @@ use crate::{
     message::{Element, Message},
 };
 use digest::Digest;
-use heapless::ArrayLength;
 
 /// Make sure input has been consumed
 pub fn check_input_consumed(input: &[u8]) -> Result<(), Error> {
@@ -22,14 +21,13 @@ pub fn check_input_consumed(input: &[u8]) -> Result<(), Error> {
 
 /// Decode a sequence of messages
 // TODO(tarcieri): support other sequence types
-pub fn decode_message_seq<T, N, D>(
+pub fn decode_message_seq<T, const N: usize, D>(
     decoder: &mut Decoder<D>,
     tag: Tag,
     input: &mut &[u8],
 ) -> Result<heapless::Vec<T, N>, Error>
 where
     T: Message,
-    N: ArrayLength<T>,
     D: Digest,
 {
     let mut result = heapless::Vec::new();
@@ -89,20 +87,19 @@ pub fn unknown_tag(tag: Tag) -> Error {
     .into()
 }
 
-/// Fallible version of the `Extend` trait used for consuming Veriform
+/// Fallible version of the `Extend` trait used for consuming Proofbuf
 /// sequences but with potential max limits (e.g. `heapless::Vec` size)
 pub trait TryExtend<A> {
     /// Try to extend this type using the given iterator, returning an error if
     /// capacity in the underlying buffer is exceeded
+    // Capacity exhaustion is the only error, and the existing API returns ().
+    #[allow(clippy::result_unit_err)]
     fn try_extend<T>(&mut self, iter: T) -> Result<(), ()>
     where
         T: IntoIterator<Item = A>;
 }
 
-impl<T, N> TryExtend<T> for heapless::Vec<T, N>
-where
-    N: ArrayLength<T>,
-{
+impl<T, const N: usize> TryExtend<T> for heapless::Vec<T, N> {
     fn try_extend<I: IntoIterator<Item = T>>(&mut self, iter: I) -> Result<(), ()> {
         for elem in iter {
             self.push(elem).map_err(|_| ())?

@@ -2,7 +2,7 @@
 //!
 //! These traits infer the wire type to decode using the type system.
 //!
-//! They're intened to be impl'd by `veriform::decoder::Decoder`.
+//! The [`Decoder`](super::Decoder) implements these traits.
 
 use super::sequence;
 use crate::{field::Tag, Error};

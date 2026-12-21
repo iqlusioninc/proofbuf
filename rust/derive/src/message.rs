@@ -11,7 +11,10 @@ use syn::{DataEnum, DataStruct, Field, Ident};
 use synstructure::Structure;
 
 /// Custom derive for `Message`
-pub(crate) fn derive(s: Structure<'_>) -> TokenStream {
+pub(crate) fn derive(mut s: Structure<'_>) -> TokenStream {
+    // Wrap the impl in an anonymous const so it needs no generated item name.
+    s.underscore_const(true);
+
     match &s.ast().data {
         syn::Data::Enum(data) => DeriveEnum::derive(s, data),
         syn::Data::Struct(data) => DeriveStruct::derive(s, data),
@@ -78,7 +81,7 @@ impl DeriveEnum {
                 field
                     .try_into()
                     .map(Self::#name)
-                    .map_err(|_| veriform::field::WireType::Bytes.decoding_error())
+                    .map_err(|_| ::proofbuf::field::WireType::Bytes.decoding_error())
             }
         } else if wire_type.is_sequence() {
             todo!();
@@ -102,33 +105,33 @@ impl DeriveEnum {
         let encoded_len_body = self.encoded_len_body;
 
         s.gen_impl(quote! {
-            gen impl Message for @Self {
+            gen impl ::proofbuf::Message for @Self {
                 fn decode<D>(
-                    decoder: &mut veriform::decoder::Decoder<D>,
+                    decoder: &mut ::proofbuf::decoder::Decoder<D>,
                     mut input: &[u8]
-                ) -> Result<Self, veriform::Error>
+                ) -> Result<Self, ::proofbuf::Error>
                 where
-                    D: veriform::digest::Digest,
+                    D: ::proofbuf::digest::Digest,
                 {
                     #[allow(unused_imports)]
                     use core::convert::TryInto;
                     #[allow(unused_imports)]
-                    use veriform::decoder::{Decode, DecodeRef};
+                    use ::proofbuf::decoder::{Decode, DecodeRef};
 
-                    let msg = match veriform::derive_helpers::decode_tag(input)? {
+                    let msg = match ::proofbuf::derive_helpers::decode_tag(input)? {
                         #decode_body
-                        tag => Err(veriform::derive_helpers::unknown_tag(tag))
+                        tag => Err(::proofbuf::derive_helpers::unknown_tag(tag))
                     }?;
 
-                    veriform::derive_helpers::check_input_consumed(input)?;
+                    ::proofbuf::derive_helpers::check_input_consumed(input)?;
                     Ok(msg)
                 }
 
                 fn encode<'a>(
                     &self,
                     buffer: &'a mut [u8]
-                ) -> Result<&'a [u8], veriform::Error> {
-                    let mut encoder = veriform::Encoder::new(buffer);
+                ) -> Result<&'a [u8], ::proofbuf::Error> {
+                    let mut encoder = ::proofbuf::Encoder::new(buffer);
 
                     match self {
                         #encode_body
@@ -248,7 +251,7 @@ impl DeriveStruct {
                 } else if wire_type.is_sequence() {
                     // TODO(tarcieri): hoist more of this into a `derive_helper` function?
                     quote! {
-                        let #name = veriform::derive_helpers::decode_message_seq(
+                        let #name = ::proofbuf::derive_helpers::decode_message_seq(
                             decoder,
                             #tag,
                             &mut input
@@ -272,14 +275,14 @@ impl DeriveStruct {
 
         // TODO(tarcieri): support additional algorithms?
         match attrs.alg() {
-            digest::Algorithm::Sha256 => self.derive_sha256_digest(&name),
+            digest::Algorithm::Sha256 => self.derive_sha256_digest(name),
         }
     }
 
     /// Derive computing a SHA-256 digest of a message
     fn derive_sha256_digest(&mut self, name: &Ident) {
         let fill_digest = quote! {
-            let mut #name = veriform::Sha256Digest::default();
+            let mut #name = ::proofbuf::Sha256Digest::default();
             decoder.fill_digest(&mut #name)?;
         };
 
@@ -297,16 +300,16 @@ impl DeriveStruct {
         let encoded_len_body = self.encoded_len_body;
 
         s.gen_impl(quote! {
-            gen impl Message for @Self {
+            gen impl ::proofbuf::Message for @Self {
                 fn decode<D>(
-                    decoder: &mut veriform::decoder::Decoder<D>,
+                    decoder: &mut ::proofbuf::decoder::Decoder<D>,
                     mut input: &[u8]
-                ) -> Result<Self, veriform::Error>
+                ) -> Result<Self, ::proofbuf::Error>
                 where
-                    D: veriform::digest::Digest,
+                    D: ::proofbuf::digest::Digest,
                 {
                     #[allow(unused_imports)]
-                    use veriform::decoder::{Decode, DecodeRef};
+                    use ::proofbuf::decoder::{Decode, DecodeRef};
 
                     #decode_body
 
@@ -316,8 +319,8 @@ impl DeriveStruct {
                 fn encode<'a>(
                     &self,
                     buffer: &'a mut [u8]
-                ) -> Result<&'a [u8], veriform::Error> {
-                    let mut encoder = veriform::Encoder::new(buffer);
+                ) -> Result<&'a [u8], ::proofbuf::Error> {
+                    let mut encoder = ::proofbuf::Encoder::new(buffer);
 
                     match self {
                         #pattern => { #encode_body }
@@ -358,7 +361,7 @@ fn encode_field(binding: &Ident, attrs: &field::Attrs) -> TokenStream {
         WireType::Message => quote! { encoder.message(#tag, #critical, #binding)? },
         WireType::Sequence => quote! {
             // TODO(tarcieri): support other types of sequences besides messages
-            veriform::derive_helpers::encode_message_seq(&mut encoder, #tag, #critical, #binding)?;
+            ::proofbuf::derive_helpers::encode_message_seq(&mut encoder, #tag, #critical, #binding)?;
         },
     }
 }
@@ -369,16 +372,16 @@ fn encoded_len_for_field(binding: &Ident, attrs: &field::Attrs) -> TokenStream {
 
     match attrs.wire_type() {
         WireType::Bool => todo!(),
-        WireType::UInt64 => quote! { veriform::field::length::uint64(#tag, *#binding) },
-        WireType::SInt64 => quote! { veriform::field::length::sint64(#tag, *#binding) },
-        WireType::Bytes => quote! { veriform::field::length::bytes(#tag, #binding) },
-        WireType::String => quote! { veriform::field::length::string(#tag, #binding) },
-        WireType::Message => quote! { veriform::field::length::message(#tag, #binding) },
+        WireType::UInt64 => quote! { ::proofbuf::field::length::uint64(#tag, *#binding) },
+        WireType::SInt64 => quote! { ::proofbuf::field::length::sint64(#tag, *#binding) },
+        WireType::Bytes => quote! { ::proofbuf::field::length::bytes(#tag, #binding) },
+        WireType::String => quote! { ::proofbuf::field::length::string(#tag, #binding) },
+        WireType::Message => quote! { ::proofbuf::field::length::message(#tag, #binding) },
         WireType::Sequence => quote! {
             // TODO(tarcieri): support other types of sequences besides messages
-            veriform::field::length::message_seq(
+            ::proofbuf::field::length::message_seq(
                 #tag,
-                #binding.iter().map(|elem| elem as &dyn veriform::Message)
+                #binding.iter().map(|elem| elem as &dyn ::proofbuf::Message)
             )
         },
     }

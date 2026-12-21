@@ -1,4 +1,4 @@
-//! Veriform message decoder state machine
+//! Proofbuf message decoder state machine
 
 use super::{body, header, value};
 use crate::{

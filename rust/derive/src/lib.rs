@@ -1,4 +1,5 @@
-//! Custom derive for Veriform `Message` trait.
+//! Derive the [`Message`](https://docs.rs/proofbuf/latest/proofbuf/message/trait.Message.html)
+//! trait for Proofbuf structs and enums.
 //!
 //! # Development Notes
 //!
@@ -6,7 +7,7 @@
 //! with the nightly Rust compiler, run the following:
 //!
 //! ```text
-//! $ cargo expand --test derive
+//! $ cargo expand -p proofbuf --test derive
 //! ```
 
 #![crate_type = "proc-macro"]
@@ -26,7 +27,7 @@ decl_derive!(
     /// When using this macro, every field in a `struct` or every variant of an
     /// `enum` must have one of the following attributes:
     ///
-    /// - `#[field(...)]`: schema information for a field in a Veriform message.
+    /// - `#[field(...)]`: schema information for a field in a Proofbuf message.
     ///   For more information on the syntax, see the [`field::Attrs`] docs.
     /// - `#[digest(...)]`: (`struct` only) support for storing a computed
     ///   Verihash digest inside of a `struct` containing message fields.
@@ -35,9 +36,9 @@ decl_derive!(
     ///
     /// See [`tests/derive.rs`] for usage examples.
     ///
-    /// [`Message`]: https://docs.rs/veriform/latest/veriform/message/trait.Message.html
-    /// [`field::Attrs`]: https://docs.rs/veriform_derive/latest/veriform_derive/field/struct.Attrs.html
-    /// [`digest::Attrs`]: https://docs.rs/veriform_derive/latest/veriform_derive/digest/struct.Attrs.html
-    /// [`tests/derive.rs`]: https://github.com/iqlusioninc/veriform/blob/develop/rust/tests/derive.rs
+    /// [`Message`]: https://docs.rs/proofbuf/latest/proofbuf/message/trait.Message.html
+    /// [`field::Attrs`]: https://docs.rs/proofbuf_derive/latest/proofbuf_derive/field/struct.Attrs.html
+    /// [`digest::Attrs`]: https://docs.rs/proofbuf_derive/latest/proofbuf_derive/digest/struct.Attrs.html
+    /// [`tests/derive.rs`]: https://github.com/iqlusioninc/proofbuf/blob/main/rust/tests/derive.rs
     message::derive
 );

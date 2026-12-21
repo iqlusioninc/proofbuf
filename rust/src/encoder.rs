@@ -1,4 +1,4 @@
-//! Veriform encoder
+//! Proofbuf encoder
 
 use crate::{
     error::{self, Error},
@@ -7,7 +7,7 @@ use crate::{
     string,
 };
 
-/// Veriform encoder
+/// Proofbuf encoder
 pub struct Encoder<'a> {
     /// Mutable buffer containing the message
     buffer: &'a mut [u8],
