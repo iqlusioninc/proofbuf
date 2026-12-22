@@ -257,7 +257,7 @@ dependencies = [
  "proc-macro2",
  "quote",
  "strsim",
- "syn 1.0.69",
+ "syn 1.0.109",
 ]
 
 [[package]]
@@ -268,7 +268,7 @@ checksum = "c0220073ce504f12a70efc4e7cdaea9e9b1b324872e7ad96a208056d7a638b81"
 dependencies = [
  "darling_core",
  "quote",
- "syn 1.0.69",
+ "syn 1.0.109",
 ]
 
 [[package]]
@@ -584,7 +584,7 @@ dependencies = [
  "darling",
  "proc-macro2",
  "quote",
- "syn 1.0.69",
+ "syn 3.0.10",
  "synstructure",
 ]
 
@@ -837,13 +837,13 @@ checksum = "73473c0e59e6d5812c5dfe2a064a6444949f089e20eec9a2e5506596494e4623"
 
 [[package]]
 name = "syn"
-version = "1.0.69"
+version = "1.0.109"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "48fe99c6bd8b1cc636890bcc071842de909d902c81ac7dab53ba33c421ab8ffb"
+checksum = "72b64191b275b66ffe2469e8af2c1cfe3bafa67b529ead792a6d0160888b4237"
 dependencies = [
  "proc-macro2",
  "quote",
- "unicode-xid",
+ "unicode-ident",
 ]
 
 [[package]]
@@ -876,7 +876,7 @@ checksum = "f36bdaa60a83aca3921b5259d5400cbf5e90fc51931376a9bd4a0eb79aa7210f"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 1.0.69",
+ "syn 1.0.109",
  "unicode-xid",
 ]
 

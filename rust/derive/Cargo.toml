@@ -19,7 +19,7 @@ proc-macro = true
 darling = "0.12"
 proc-macro2 = "1"
 quote = "1"
-syn = "1"
+syn = "3"
 synstructure = "0.12.6"
 
 [package.metadata.docs.rs]
