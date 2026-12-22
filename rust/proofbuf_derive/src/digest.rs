@@ -16,7 +16,7 @@ use std::str::FromStr;
 /// ```
 ///
 /// This indicates that the given field of a struct should be populated with
-/// the SHA-256 Verihash digest of a message.
+/// the SHA-256 ValueHash digest of a message.
 ///
 /// This attribute is presently ignored at encoding time, but recommended
 /// (and possibly required in the future) to be set to `None`.

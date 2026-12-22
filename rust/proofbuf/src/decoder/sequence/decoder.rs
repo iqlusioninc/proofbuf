@@ -6,7 +6,7 @@ use crate::{
     error::{self, Error},
     field::WireType,
     message::Element,
-    verihash::DigestOutput,
+    valuehash::DigestOutput,
 };
 use digest::Digest;
 
@@ -24,7 +24,7 @@ pub(crate) struct Decoder<D: Digest> {
     /// Current decoding state
     state: State,
 
-    /// Verihash message hasher
+    /// ValueHash message hasher
     hasher: Option<Hasher<D>>,
 }
 
@@ -90,7 +90,7 @@ where
         Ok(())
     }
 
-    /// Compute a Verihash digest of the sequence we're decoding.
+    /// Compute a ValueHash digest of the sequence we're decoding.
     pub fn compute_digest(self) -> Result<Option<DigestOutput<D>>, Error> {
         self.hasher.map(|hasher| hasher.finish()).transpose()
     }

@@ -1,4 +1,4 @@
-//! Verihash message hasher.
+//! ValueHash message hasher.
 //!
 //! WARNING: this is an experimental PoC-quality implementation!
 //! It is NOT suitable for production use!
@@ -15,18 +15,18 @@ use crate::{
     decoder::Event,
     error::{self, Error},
     field::{self, Tag, WireType},
-    verihash::{self, DigestOutput},
+    valuehash::{self, DigestOutput},
 };
 use core::fmt::{self, Debug};
 use digest::Digest;
 
-/// Verihash message hasher.
+/// ValueHash message hasher.
 ///
 /// This type computes a hash-based transcript of how a message was
 /// decoded, driven by incoming decoding events.
 pub(super) struct Hasher<D: Digest> {
-    /// Verihash hasher
-    verihash: verihash::Hasher<D>,
+    /// ValueHash hasher
+    valuehash: valuehash::Hasher<D>,
 
     /// Current state of the decoder (or `None` if an error occurred)
     state: Option<State>,
@@ -39,7 +39,7 @@ where
     /// Create a new [`Hasher`]
     pub fn new() -> Self {
         Self {
-            verihash: verihash::Hasher::new(),
+            valuehash: valuehash::Hasher::new(),
             state: Some(State::default()),
         }
     }
@@ -47,7 +47,7 @@ where
     /// Hash an incoming event
     pub fn hash_event(&mut self, event: &Event<'_>) -> Result<(), Error> {
         if let Some(state) = self.state.take() {
-            let new_state = state.transition(event, &mut self.verihash)?;
+            let new_state = state.transition(event, &mut self.valuehash)?;
             self.state = Some(new_state);
             Ok(())
         } else {
@@ -59,8 +59,8 @@ where
     pub fn hash_message_digest(&mut self, tag: Tag, digest: &DigestOutput<D>) -> Result<(), Error> {
         match self.state {
             Some(State::Message { remaining: 0 }) => {
-                self.verihash.tag(tag);
-                self.verihash.fixed_size_value(WireType::Message, digest);
+                self.valuehash.tag(tag);
+                self.valuehash.fixed_size_value(WireType::Message, digest);
                 self.state = Some(State::Initial);
                 Ok(())
             }
@@ -76,8 +76,8 @@ where
     ) -> Result<(), Error> {
         match self.state {
             Some(State::Sequence { remaining: 0, .. }) => {
-                self.verihash.tag(tag);
-                self.verihash.fixed_size_value(WireType::Sequence, digest);
+                self.valuehash.tag(tag);
+                self.valuehash.fixed_size_value(WireType::Sequence, digest);
                 self.state = Some(State::Initial);
                 Ok(())
             }
@@ -88,7 +88,7 @@ where
     /// Finish computing digest
     pub fn finish(self) -> Result<DigestOutput<D>, Error> {
         if self.state == Some(State::Initial) {
-            Ok(self.verihash.finalize())
+            Ok(self.valuehash.finalize())
         } else {
             Err(error::Kind::Hashing.into())
         }
@@ -143,21 +143,21 @@ impl State {
     pub fn transition<D: Digest>(
         self,
         event: &Event<'_>,
-        verihash: &mut verihash::Hasher<D>,
+        valuehash: &mut valuehash::Hasher<D>,
     ) -> Result<Self, Error> {
         match event {
             Event::FieldHeader(header) => self.handle_field_header(header),
             Event::LengthDelimiter { wire_type, length } => {
-                self.handle_length_delimiter(*wire_type, *length, verihash)
+                self.handle_length_delimiter(*wire_type, *length, valuehash)
             }
             Event::Bool(_) | Event::UInt64(_) | Event::SInt64(_) => {
-                self.handle_fixed_sized_value(event, verihash)
+                self.handle_fixed_sized_value(event, valuehash)
             }
             Event::ValueChunk {
                 wire_type,
                 bytes,
                 remaining,
-            } => self.handle_value_chunk(*wire_type, bytes, *remaining, verihash),
+            } => self.handle_value_chunk(*wire_type, bytes, *remaining, valuehash),
             Event::SequenceHeader { wire_type, length } => {
                 self.handle_sequence_header(*wire_type, *length)
             }
@@ -178,7 +178,7 @@ impl State {
         self,
         wire_type: WireType,
         length: usize,
-        verihash: &mut verihash::Hasher<D>,
+        valuehash: &mut valuehash::Hasher<D>,
     ) -> Result<Self, Error> {
         if let State::Header(header) = self {
             if wire_type != header.wire_type {
@@ -192,8 +192,8 @@ impl State {
                 _ => unreachable!(),
             };
 
-            verihash.tag(header.tag);
-            verihash.dynamically_sized_value(wire_type, length);
+            valuehash.tag(header.tag);
+            valuehash.dynamically_sized_value(wire_type, length);
 
             Ok(new_state)
         } else {
@@ -205,13 +205,13 @@ impl State {
     fn handle_fixed_sized_value<D: Digest>(
         self,
         value: &Event<'_>,
-        verihash: &mut verihash::Hasher<D>,
+        valuehash: &mut valuehash::Hasher<D>,
     ) -> Result<Self, Error> {
         if let State::Header(header) = self {
             match value {
-                Event::Bool(value) => verihash.tagged_boolean(header.tag, *value),
-                Event::UInt64(value) => verihash.tagged_uint64(header.tag, *value),
-                Event::SInt64(value) => verihash.tagged_sint64(header.tag, *value),
+                Event::Bool(value) => valuehash.tagged_boolean(header.tag, *value),
+                Event::UInt64(value) => valuehash.tagged_uint64(header.tag, *value),
+                Event::SInt64(value) => valuehash.tagged_sint64(header.tag, *value),
                 _ => unreachable!(),
             }
         } else {
@@ -227,7 +227,7 @@ impl State {
         wire_type: WireType,
         bytes: &[u8],
         new_remaining: usize,
-        verihash: &mut verihash::Hasher<D>,
+        valuehash: &mut valuehash::Hasher<D>,
     ) -> Result<Self, Error> {
         // TODO(tarcieri): DRY this out
         let new_state = match self {
@@ -284,7 +284,7 @@ impl State {
             }
         };
 
-        verihash.update(bytes);
+        valuehash.update(bytes);
         Ok(new_state)
     }
 

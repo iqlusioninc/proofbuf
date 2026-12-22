@@ -20,13 +20,13 @@ use crate::{
     Message,
     error::{self, Error},
     field::{Tag, WireType},
-    verihash::DigestOutput,
+    valuehash::DigestOutput,
 };
 use digest::Digest;
 
 /// Proofbuf decoder.
 ///
-/// This type contains message decoding state and also performs Verihash
+/// This type contains message decoding state and also performs ValueHash
 /// computation.
 ///
 /// It's intended to be used in conjunction with the [`Message`] trait.

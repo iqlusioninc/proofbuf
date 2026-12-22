@@ -1,4 +1,4 @@
-//! Verihash core hashing primitives
+//! ValueHash core hashing primitives
 
 // TODO(tarcieri): refactor/DRY out message/sequence hashers into this module
 
@@ -8,18 +8,18 @@ use digest::Digest;
 /// Output of a given digest algorithm
 pub type DigestOutput<D> = digest::Output<D>;
 
-/// Verihash prefix used by tags (unsigned integer)
+/// ValueHash prefix used by tags (unsigned integer)
 // TODO(tarcieri): support string tags?
 const TAG_PREFIX: u8 = WireType::UInt64.to_u8();
 
-/// Verihash hasher: computes digests of both messages and sequences
+/// ValueHash hasher: computes digests of both messages and sequences
 pub(crate) struct Hasher<D: Digest>(D);
 
 impl<D> Hasher<D>
 where
     D: Digest,
 {
-    /// Create a new Verihash hasher
+    /// Create a new ValueHash hasher
     pub fn new() -> Self {
         Hasher(D::new())
     }

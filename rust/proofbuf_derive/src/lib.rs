@@ -30,7 +30,7 @@ decl_derive!(
     /// - `#[field(...)]`: schema information for a field in a Proofbuf message.
     ///   For more information on the syntax, see the [`field::Attrs`] docs.
     /// - `#[digest(...)]`: (`struct` only) support for storing a computed
-    ///   Verihash digest inside of a `struct` containing message fields.
+    ///   ValueHash digest inside of a `struct` containing message fields.
     ///   The `digest` field MUST be the last in the message. For more
     ///   information, see the [`digest::Attrs`] docs.
     ///
