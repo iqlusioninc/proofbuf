@@ -20,7 +20,7 @@ darling = "0.12"
 proc-macro2 = "1"
 quote = "1"
 syn = "1"
-synstructure = "0.12.6"
+synstructure = "0.14.0"
 
 [package.metadata.docs.rs]
 rustdoc-args = ["--document-private-items"] # Document all modules
