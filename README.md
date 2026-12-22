@@ -11,7 +11,7 @@ Proofbuf is an experimental binary format for structured data. Its Rust
 decoder can hash a message as it reads it, combining the hashes of individual
 fields into a single digest. Applications can sign that digest.
 
-[Rust implementation](rust/) | [Draft specification](spec/draft-proofbuf-spec.md) | [Test vectors](vectors/)
+[Rust implementation](rust/proofbuf/) | [Draft specification](spec/draft-proofbuf-spec.md) | [Test vectors](vectors/)
 
 ## Rationale (a.k.a. "[Oh no! Not another serialization format!][ohno]")
 

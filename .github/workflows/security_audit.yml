@@ -4,8 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths: &audit-paths
-      - Cargo.lock
-      - Cargo.toml
+      - rust/Cargo.lock
       - "rust/**/Cargo.toml"
       - .github/workflows/security_audit.yml
   push:
@@ -30,3 +29,4 @@ jobs:
           toolchain: stable
       - uses: rustsec/actions/cargo-audit-install@main
       - run: cargo audit
+        working-directory: rust
