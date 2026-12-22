@@ -21,10 +21,10 @@ use std::str::FromStr;
 /// This attribute is presently ignored at encoding time, but recommended
 /// (and possibly required in the future) to be set to `None`.
 ///
-/// If you'd like, you can use the [`veriform::Sha256Digest`] type alias
+/// If you'd like, you can use the [`proofbuf::Sha256Digest`] type alias
 /// instead of `[u8; 32]`.
 ///
-/// [`veriform::Sha256Digest`]: https://docs.rs/veriform/latest/veriform/type.Sha256Digest.html
+/// [`proofbuf::Sha256Digest`]: https://docs.rs/proofbuf/latest/proofbuf/type.Sha256Digest.html
 #[derive(Debug, FromField)]
 #[darling(attributes(digest))]
 pub(crate) struct Attrs {

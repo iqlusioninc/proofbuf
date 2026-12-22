@@ -1,7 +1,7 @@
-//! Veriform messages
+//! Proofbuf messages
 
 // Conceptually inspired by the `prost::Message` trait:
-// <https://github.com/danburkert/prost/blob/master/src/message.rs>
+// <https://github.com/tokio-rs/prost/blob/master/prost/src/message.rs>
 //
 // Copyright (c) 2017 Dan Burkert and released under the Apache 2.0 license.
 
@@ -11,32 +11,28 @@ use digest::Digest;
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
 
-/// Veriform messages.
+/// Proofbuf messages.
 ///
-/// This trait provides the primary API for encoding/decoding messages as
-/// Veriform.
+/// Use the [`proofbuf::Message`] derive macro to implement this trait for
+/// structs and enums.
 ///
-/// It's not intended to be implemented directly, but instead derived using
-/// the [`veriform::Message`] procedural macro.
-///
-/// [`veriform::Message`]: https://docs.rs/veriform/latest/veriform/derive.Message.html
+/// [`proofbuf::Message`]: https://docs.rs/proofbuf/latest/proofbuf/derive.Message.html
 pub trait Message {
-    /// Decode a Veriform message contained in the provided slice using the
+    /// Decode a Proofbuf message contained in the provided slice using the
     /// given [`Decoder`].
     fn decode<D>(decoder: &mut Decoder<D>, input: &[u8]) -> Result<Self, Error>
     where
         D: Digest,
         Self: Sized;
 
-    /// Encode this message as Veriform into the provided buffer, returning
+    /// Encode this message as Proofbuf into the provided buffer, returning
     /// a slice containing the encoded message on success.
     fn encode<'a>(&self, buffer: &'a mut [u8]) -> Result<&'a [u8], Error>;
 
-    /// Get the length of a message after being encoded as Veriform.
+    /// Get the length of a message after being encoded as Proofbuf.
     fn encoded_len(&self) -> usize;
 
-    /// Encode this message as Veriform, allocating returning a byte vector
-    /// on success.
+    /// Encode this message into a newly allocated byte vector.
     #[cfg(feature = "alloc")]
     fn encode_vec(&self) -> Result<Vec<u8>, Error> {
         let mut encoded = vec![0; self.encoded_len()];

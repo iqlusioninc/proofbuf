@@ -62,17 +62,17 @@
 //! assert_eq!(slice, &[0xde, 0xad, 0xbe, 0xef]);
 //!
 //! // Zigzag encoding can be used to encode signed vint64s.
-//! // Decode with `vint64::decode_signed`.
+//! // Decode with `vint64::signed::decode`.
 //! let signed = vint64::signed::encode(-42);
 //! assert_eq!(signed.as_ref(), &[0xa7]);
 //! ```
 //!
-//! [LEB128]: https://cr.yp.to/libtai/vint.html
+//! [LEB128]: https://en.wikipedia.org/wiki/LEB128
 //! [Extensible Binary Meta Language]: https://en.wikipedia.org/wiki/Extensible_Binary_Meta_Language
 //! [Matroska]: https://www.matroska.org/
 
 #![no_std]
-#![doc(html_root_url = "https://docs.rs/vint64/1.0.0")]
+#![doc(html_root_url = "https://docs.rs/vint64/1.0.1")]
 #![warn(missing_docs, rust_2018_idioms, unused_qualifications, unsafe_code)]
 
 #[cfg(feature = "std")]
@@ -205,7 +205,7 @@ pub fn encode(value: u64) -> VInt64 {
 #[inline]
 pub fn decode(input: &mut &[u8]) -> Result<u64, Error> {
     let bytes = *input;
-    let length = decoded_len(*bytes.first().ok_or_else(|| Error::Truncated)?);
+    let length = decoded_len(*bytes.first().ok_or(Error::Truncated)?);
 
     if bytes.len() < length {
         return Err(Error::Truncated);
@@ -256,7 +256,7 @@ mod tests {
     #[test]
     fn encode_maxint() {
         assert_eq!(
-            encode(core::u64::MAX).as_ref(),
+            encode(u64::MAX).as_ref(),
             &[0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]
         );
     }
@@ -302,7 +302,7 @@ mod tests {
     #[test]
     fn decode_maxint() {
         let mut slice = [0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff].as_ref();
-        assert_eq!(decode(&mut slice).unwrap(), core::u64::MAX);
+        assert_eq!(decode(&mut slice).unwrap(), u64::MAX);
         assert!(slice.is_empty());
     }
 

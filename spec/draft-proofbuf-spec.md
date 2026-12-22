@@ -1,9 +1,9 @@
 %%%
 
-    Title = "The Veriform Data Interchange Format"
-    abbrev = "Veriform"
+    Title = "The Proofbuf Data Interchange Format"
+    abbrev = "Proofbuf"
     category = "info"
-    docName = "draft-veriform-spec"
+    docName = "draft-proofbuf-spec"
 
     date = 2020-02-15
 
@@ -16,7 +16,7 @@
 
 .# Abstract
 
-The Veriform Data Interchange Format is a binary encoding for structured data
+The Proofbuf Data Interchange Format is a binary encoding for structured data
 designed to support operating with or without schemas, supporting a compact
 on-wire representation, and cryptographically verifiable using a structured
 content hashing algorithm reminiscent of (and providing similar properties to)
@@ -26,7 +26,7 @@ Merkle trees.
 
 # Introduction
 
-Veriform is aimed at maximizing the format's security properties, as opposed
+Proofbuf is aimed at maximizing the format's security properties, as opposed
 to being a flexible data warehousing format like Protobufs.
 
 It supports five scalar types:
@@ -56,12 +56,12 @@ interpreted as described in [@!RFC2119].
 # Encoding
 
 This section describes the on-the-wire representations of the various types
-provided by Veriform.
+provided by Proofbuf.
 
 ## Little Endian Prefixed Variable-Width Integers
 
-Integers in Veriform are variable-width, allowing a highly compact representation
-of small integer values. However, unlike Protocol Buffers, Veriform does not use
+Integers in Proofbuf are variable-width, allowing a highly compact representation
+of small integer values. However, unlike Protocol Buffers, Proofbuf does not use
 Little Endian Base 128 (LEB128) encoding, but instead places all continuation
 bits at the beginning of the serialized value, ala UTF-8 [@!RFC3629]. Though
 this format has been independently reinvented several times, this document
@@ -103,7 +103,7 @@ bytes.
 
 ## Message Format
 
-The Veriform message format builds upon vint64 integers, using them to encode
+The Proofbuf message format builds upon vint64 integers, using them to encode
 key/value pairs (called message entries) where the key is a vint64 and the
 value is one of a set of different wire types with different encoding
 properties.
@@ -127,7 +127,7 @@ that none of them contain critical fields.
 
 ### Wire Types
 
-The following wire types are supported by Veriform:
+The following wire types are supported by Proofbuf:
 
 | ID   | Type                    | Encoding               |
 |------|-------------------------|------------------------|
@@ -149,7 +149,7 @@ repeated or out-of-order field IDs MUST be rejected by compliant parsers.
 # Structured Content Hashing (Verihash)
 
 The Verihash algorithm computes a unique content hash for every field and nested
-message present in a Veriform message. This approach to hashing can either happen
+message present in a Proofbuf message. This approach to hashing can either happen
 in tandem with deserialization, or by walking the object graph produced by
 parsing a message. Only the content of messages is included in the hash
 calculation, and not the serialized structure, allowing compatible hashes to
@@ -167,14 +167,14 @@ Merkle tree, structured hashing facilitates the ability to compute so-called
 necessary message digests of the surrounding structure to show that a
 sub-message is rooted in a given parent hash.
 
-Both Veriform and the Verihash algorithm have been designed specifically to support
+Both Proofbuf and the Verihash algorithm have been designed specifically to support
 authentication of content independent from the schema. This is the main
 impetus for the format to be self-describing, and allows message generators
 and verifiers with differing views of the schema to compute the same content
 hash. This is necessary to support schema evolution while ensuring messages
 containing unknown fields can still be cryptographically authenticated.
 
-While Veriform's primary intended use case is for highly structured credentials,
+While Proofbuf's primary intended use case is for highly structured credentials,
 it is assumed this structured hashing approach is applicable to other areas
 that involve hashing of structured data, including so-called "blockchain" and
 "transparency log" systems, particularly because these systems benefit highly
@@ -214,7 +214,7 @@ The United States of America (USA) Federal Information Processing Standard
 with varying digest and block sizes.
 
 Of these, SHA-256, as described in [@!RFC6234], is supported as a hash function
-for use with Verihash. This function is mandatory to implement for all confirming
+for use with Verihash. This function is mandatory to implement for all conforming
 Verihash implementations, i.e. conforming implementations MUST implement SHA-256.
 
 The string `SHA256` identifies this algorithm uniquely for the purposes of
@@ -225,7 +225,7 @@ SHA-256 was selected as the primary hash function for use with Verihash for the
 following reasons:
 
 - The SHA-2 algorithm family is ubiquitous with fast software and hardware
-  implementations available for all platforms where Veriform is applicable.
+  implementations available for all platforms where Proofbuf is applicable.
 - The SHA-2 algorithm family has not been subject to a practical or
   theoretical attack, despite the initial results which lead to the SHA-3
   competition (which were inapplicable to SHA-2).
@@ -261,7 +261,7 @@ verifiers should be aware that the toplevel message is potentially extensible.
 
 ## Tagged Hashing
 
-All Veriform wire types are given a unique tag which acts as a domain separation
+All Proofbuf wire types are given a unique tag which acts as a domain separation
 mechanism. Scalars tags are lower-case, and non-scalar tags are upper case.
 
 Domain separation provides important security properties: naive Merkle Trees
@@ -293,7 +293,7 @@ will differ).
 ## Data Types
 
 The following section describes the hashing schemes used for the various data
-types provided by Veriform.
+types provided by Proofbuf.
 
 ### uint64 ("u")
 
@@ -318,7 +318,7 @@ ASCII string "Hello, world!" is:
 
 ### Message Objects ("O")
 
-Message objects are one of the non-scalar types provided by Veriform, and are
+Message objects are one of the non-scalar types provided by Proofbuf, and are
 identified by a tag consisting of the upper case letter "O" (i.e. the letter,
 NOT the digit zero)
 
@@ -333,6 +333,6 @@ the field, and include that in the message digest, i.e.:
 
 For example, the hexadecimal representation of the SHA-256 digest of a message
 with a single field with an ID of "1" whose value is the ASCII string
-"Hello, world!" serialied as binary data is:
+"Hello, world!" serialized as binary data is:
 
     be0e50a6723c484b45aeaefa853337ecd161ab5fc613667b3dcd73f69d187ff8

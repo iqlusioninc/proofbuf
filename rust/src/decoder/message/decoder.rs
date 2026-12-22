@@ -1,4 +1,4 @@
-//! Veriform message decoder
+//! Proofbuf message decoder
 
 use super::{hasher::Hasher, state::State};
 use crate::{
@@ -11,7 +11,7 @@ use crate::{
 use core::fmt::{self, Debug};
 use digest::Digest;
 
-/// Veriform message decoder: streaming zero-copy pull parser which emits
+/// Proofbuf message decoder: streaming zero-copy pull parser which emits
 /// events based on incoming data.
 pub(crate) struct Decoder<D: Digest> {
     /// Last field tag that was decoded (to ensure monotonicity)

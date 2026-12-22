@@ -1,4 +1,4 @@
-# vint64 [![Crate][crate-image]][crate-link] [![Docs][docs-image]][docs-link] [![Apache 2.0 Licensed][license-image]][license-link] ![MSRV][msrv-image] [![Safety Dance][safety-image]][safety-link] [![Build Status][build-image]][build-link] 
+# vint64 [![Crate][crate-image]][crate-link] [![Docs][docs-image]][docs-link] [![Apache 2.0 Licensed][license-image]][license-link] [![Safety Dance][safety-image]][safety-link] [![Build Status][build-image]][build-link]
 
 `vint64` is an implementation of a variable-length encoding for 64-bit
 little endian integers which optimizes for simplicity and performance.
@@ -41,7 +41,7 @@ limitations under the License.
 ## Contribution
 
 Unless you explicitly state otherwise, any contribution intentionally
-submitted for inclusion in the work by you shall be dual licensed as above,
+submitted for inclusion in the work by you shall be licensed as above,
 without any additional terms or conditions.
 
 [//]: # (badges)
@@ -51,12 +51,11 @@ without any additional terms or conditions.
 [docs-image]: https://docs.rs/vint64/badge.svg
 [docs-link]: https://docs.rs/vint64/
 [license-image]: https://img.shields.io/badge/license-Apache2.0-blue.svg
-[license-link]: https://github.com/iqlusioninc/veriform/blob/develop/LICENSE
-[msrv-image]: https://img.shields.io/badge/rustc-1.40+-blue.svg
+[license-link]: https://github.com/iqlusioninc/proofbuf/blob/main/LICENSE
 [safety-image]: https://img.shields.io/badge/unsafe-forbidden-success.svg
 [safety-link]: https://github.com/rust-secure-code/safety-dance/
-[build-image]: https://github.com/iqlusioninc/veriform/workflows/Rust/badge.svg?branch=develop&event=push
-[build-link]: https://github.com/iqlusioninc/veriform/actions?query=workflow%3ARust
+[build-image]: https://github.com/iqlusioninc/proofbuf/actions/workflows/rust.yml/badge.svg?branch=main
+[build-link]: https://github.com/iqlusioninc/proofbuf/actions/workflows/rust.yml
 
 [//]: # (general links)
 

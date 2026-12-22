@@ -1,57 +1,51 @@
-# ![Veriform](https://raw.githubusercontent.com/iqlusioninc/veriform/develop/img/veriform.png)
+# <img src="img/proofbuf.svg" alt="Proofbuf" width="528">
 
+**Like Protocol Buffers, but for signed data.**
+
+[![Crate][crate-image]][crate-link]
+[![Documentation][docs-image]][docs-link]
 [![Build Status][build-image]][build-link]
 [![Apache 2.0 licensed][license-image]][license-link]
 
-**Veriform** is a cryptographically verifiable data serialization format
-inspired by [Protocol Buffers], useful for things like credentials, transparency
-logs, and "blockchain" applications.
+Proofbuf is an experimental binary format for structured data. Its Rust
+decoder can hash a message as it reads it, combining the hashes of individual
+fields into a single digest. Applications can sign that digest.
 
-[Specification]
+[Rust implementation](rust/) | [Draft specification](spec/draft-proofbuf-spec.md) | [Test vectors](vectors/)
 
 ## Rationale (a.k.a. "[Oh no! Not another serialization format!][ohno]")
 
 > If you look at another engineer's work and think, "That's dumb. Why don't you just..."
-> Take a breath. Find out why the problem is hard. _—[Adrienne Porter Felt][apf]_
+> Take a breath. Find out why the problem is hard. _[Adrienne Porter Felt][apf]_
 
 *[Obligatory xkcd]*
 
-Veriform is similar in design to [Protocol Buffers], which is at its core
-a schema-driven format. It also includes a small amount of information which
-makes it partly self-describing, "wire types", however they are too limited to
-[comprehend serialized messages in absence of a schema][protobuf limitations].
+Imagine adding a field to a signed credential. An older reader needs to
+verify the signature even if it cannot interpret the new field. With
+[Protocol Buffers], a length-delimited field could hold bytes, text, a
+nested message, or packed values. The [wire type alone][protobuf limitations]
+cannot tell the reader which it is.
 
-Without a fully self-describing wire format, it isn't possible to implement
-Veriform's primary distinguishing feature: "Merkleized" content hashing
-which functions even if some of the fields in a message aren't known by the
-schema. This means that the sender and receiver of a message don't need to
-be working with the same version of a schema to agree on a message hash,
-which enables schema evolution.
+Proofbuf gives each of those types its own wire representation. The goal
+is for readers with different versions of a schema to compute the same
+message hash, including fields they do not recognize. A sender can also
+mark a field as critical when a reader must understand it.
 
-Veriform is not intended to be a general purpose serialization format: for that
-we recommend something like [Protocol Buffers] or [Cap'n Proto]. While it's fine
-to use Veriform for general purpose serialization if it fits your needs, it's
-lacking many features such as an associated RPC protocol. Instead, Veriform is
-the sort of thing you might use for the credentials passed as part of an RPC
-protocol.
+This makes credentials, transparency logs, and blockchains interesting
+applications. For example, an RPC service could use [Protocol Buffers] or
+[Cap'n Proto] for its calls and Proofbuf for the signed credentials it
+receives.
 
-Another interesting use case for Veriform is Certificate Transparency or otherwise
-"blockchain"-like systems that heavily rely on cryptographic integrity and
-Merkle proofs.
-
-Veriform's data model is isomorphic with a subset of [TJSON], a microformat
-which extends JSON with richer types. All Veriform documents can be bidirectionally
-transcoded to/from TJSON with no data loss. Furthermore, TJSON documents
-can be authenticated with the same Merkleized hashing scheme as Veriform,
-meaning signatures for one encoding will validate in the other.
+Proofbuf's data model corresponds to a subset of [TJSON]. The design
+aims to preserve the same digest across both encodings.
 
 ## Comparison with other serialization formats
 
-The table below compares Veriform to the other formats:
+This table compares the draft design with other formats.
 
 | Name          | Schemas         | Self-Describing  | Integers        | Authentication     | Standardization |
 |---------------|-----------------|------------------|-----------------|--------------------|-----------------|
-| **Veriform**  | :green_heart:†  | :green_heart:    | [vint64]        | Structured Hashing | None            |
+| **Proofbuf**  | :green_heart:†  | :green_heart:    | [vint64]        | Structured Hashing | None            |
 | [ASN.1 DER]   | :broken_heart:  | :yellow_heart:   | Fixed-Width     | Canonicalization   | ITU/IETF        |
 | [Cap'n Proto] | :green_heart:   | :green_heart:    | Fixed-Width     | Canonicalization   | None            |
 | [CBOR]        | :broken_heart:  | :green_heart:    | Fixed-Width     | Canonicalization   | IETF            |
@@ -60,25 +54,15 @@ The table below compares Veriform to the other formats:
 | [Protobuf]    | :green_heart:   | :broken_heart:   | [LEB128]        | Canonicalization   | None            |
 | [XDR]         | :green_heart:   | :broken_heart:   | Fixed-Width     | None               | IETF            |
 
-*†NOTE: Coming soon!*
+*† The schema language is still in development.*
 
 ## Status
 
-Veriform does not yet provide the minimum viable functionality it needs to be
-useful. The table below covers the current implementation state:
-
-| Status             | Feature               | Notes             |
-|--------------------|-----------------------|-------------------|
-| :construction:     | Message Decoding      | In progress       |
-| :no_entry:         | Message Encoding      | Not started       |
-| :construction:     | Structured Hashing    | In progress       |
-| :no_entry:         | Schemas               | Not started       |
-| :construction:     | [TJSON] Transcoding   | In progress       |
-
-NOTE: Veriform is a multi-language monorepo: all implementations in all languages
-within the repo are intended to implement the spec in its current state and
-share a consistent feature set. The progress above applies equally to all
-language implementations currently within the repo.
+The format and the Rust API are experimental. The Rust implementation
+supports encoding, decoding, and structured hashing for a subset of the
+draft. It includes a `Message` derive macro for structs and enums.
+Schema tooling and TJSON transcoding are unfinished. Expect changes to the
+wire format, digest computation, and API.
 
 ## Copyright
 
@@ -104,29 +88,32 @@ without any additional terms or conditions.
 
 [//]: # (badges)
 
-[build-image]: https://github.com/iqlusioninc/veriform/workflows/Rust/badge.svg?branch=develop&event=push
-[build-link]: https://github.com/iqlusioninc/veriform/actions?query=workflow%3ARust
+[crate-image]: https://img.shields.io/crates/v/proofbuf.svg
+[crate-link]: https://crates.io/crates/proofbuf
+[docs-image]: https://docs.rs/proofbuf/badge.svg
+[docs-link]: https://docs.rs/proofbuf/
+[build-image]: https://github.com/iqlusioninc/proofbuf/actions/workflows/rust.yml/badge.svg?branch=main
+[build-link]: https://github.com/iqlusioninc/proofbuf/actions/workflows/rust.yml
 [license-image]: https://img.shields.io/badge/license-Apache2.0-blue.svg
-[license-link]: https://github.com/iqlusioninc/veriform/blob/develop/LICENSE
+[license-link]: LICENSE
 
 [//]: # (general links)
 
-[Specification]: https://github.com/iqlusioninc/veriform/blob/develop/spec/draft-veriform-spec.md
 [ohno]: https://scottlocklin.wordpress.com/2017/04/02/please-stop-writing-new-serialization-protocols/
 [apf]: https://twitter.com/__apf__/status/867751153026482177
 [Obligatory xkcd]: https://xkcd.com/927/
-[Protocol Buffers]: https://developers.google.com/protocol-buffers/
-[protobuf limitations]: https://github.com/google/protobuf/issues/2629
-[TJSON]: https://www.tjson.org/
-[vint64]: https://github.com/iqlusioninc/veriform/blob/develop/spec/draft-veriform-spec.md#64-bit-unsigned-variable-width-integers-vint64
+[Protocol Buffers]: https://protobuf.dev/
+[protobuf limitations]: https://protobuf.dev/programming-guides/encoding/#length-types
+[TJSON]: https://github.com/tjson/tjson-spec
+[vint64]: spec/draft-proofbuf-spec.md#64-bit-unsigned-variable-width-integers-vint64
 
 [//]: # (comparison table links)
 
 [ASN.1 DER]: https://www.itu.int/rec/T-REC-X.690-201508-I/en
 [Cap'n Proto]: https://capnproto.org/
-[CBOR]: https://tools.ietf.org/html/rfc7049
+[CBOR]: https://www.rfc-editor.org/rfc/rfc8949.html
 [csexp]: https://en.wikipedia.org/wiki/Canonical_S-expressions
 [MessagePack]: https://msgpack.org/
 [LEB128]: https://en.wikipedia.org/wiki/LEB128
-[Protobuf]: https://developers.google.com/protocol-buffers/
+[Protobuf]: https://protobuf.dev/
 [XDR]: https://en.wikipedia.org/wiki/External_Data_Representation

@@ -58,7 +58,7 @@ where
     /// Hash a digest of a nested message within this message
     pub fn hash_message_digest(&mut self, digest: &DigestOutput<D>) -> Result<(), Error> {
         match self.state {
-            Some(State::Message { remaining }) if remaining == 0 => {
+            Some(State::Message { remaining: 0 }) => {
                 self.verihash.update(digest);
                 self.state = Some(State::Initial);
                 Ok(())
@@ -86,9 +86,10 @@ where
     }
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Debug, Default, Eq, PartialEq)]
 enum State {
     /// At the start of a message with no data processed
+    #[default]
     Initial,
 
     /// Hashing a bytes field
@@ -99,12 +100,6 @@ enum State {
 
     /// Hashing a message value
     Message { remaining: usize },
-}
-
-impl Default for State {
-    fn default() -> Self {
-        State::Initial
-    }
 }
 
 impl State {

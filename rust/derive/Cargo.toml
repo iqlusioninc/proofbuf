@@ -1,14 +1,16 @@
 [package]
-name        = "veriform_derive"
-description = "Custom derive for the Veriform verifiable data serialization format"
-version     = "0.2.0"
-license     = "Apache-2.0"
-authors     = ["Tony Arcieri <tony@iqlusion.io>"]
-homepage    = "https://github.com/iqlusioninc/veriform/"
-repository  = "https://github.com/iqlusioninc/veriform/tree/develop/rust/derive/"
-edition     = "2018"
-categories  = ["authentication", "cryptography", "encoding"]
-keywords    = ["hashing", "merkle", "protobufs", "security", "serialization"]
+name          = "proofbuf_derive"
+description   = "Derive the Message trait for Proofbuf structs and enums"
+version       = "0.2.0"
+license       = "Apache-2.0"
+authors       = ["Tony Arcieri <tony@iqlusion.io>"]
+repository    = "https://github.com/iqlusioninc/proofbuf"
+documentation = "https://docs.rs/proofbuf_derive"
+readme        = "README.md"
+edition       = "2018"
+rust-version  = "1.88"
+categories    = ["authentication", "cryptography", "encoding"]
+keywords      = ["hashing", "merkle", "protobuf", "signatures", "serialization"]
 
 [lib]
 proc-macro = true
@@ -18,7 +20,7 @@ darling = "0.12"
 proc-macro2 = "1"
 quote = "1"
 syn = "1"
-synstructure = "0.12"
+synstructure = "0.12.6"
 
 [package.metadata.docs.rs]
 rustdoc-args = ["--document-private-items"] # Document all modules

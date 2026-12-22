@@ -1,24 +1,32 @@
 name: Security Audit
+
 on:
+  workflow_dispatch:
   pull_request:
-    paths: Cargo.lock
+    paths: &audit-paths
+      - Cargo.lock
+      - Cargo.toml
+      - "rust/**/Cargo.toml"
+      - .github/workflows/security_audit.yml
   push:
-    branches: develop
-    paths: Cargo.lock
+    branches: [main]
+    paths: *audit-paths
   schedule:
     - cron: '0 0 * * *'
+
+permissions:
+  contents: read
 
 jobs:
   security_audit:
     name: Security Audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v1
-      - name: Cache cargo bin
-        uses: actions/cache@v1
+      - uses: actions/checkout@v7
         with:
-          path: ~/.cargo/bin
-          key: ${{ runner.os }}-cargo-audit-v0.11.2
-      - uses: actions-rs/audit-check@v1
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          toolchain: stable
+      - uses: rustsec/actions/cargo-audit-install@main
+      - run: cargo audit

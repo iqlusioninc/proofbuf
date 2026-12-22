@@ -1,4 +1,4 @@
-//! Veriform decoder
+//! Proofbuf decoder
 
 pub(crate) mod message;
 pub mod sequence;
@@ -23,9 +23,8 @@ use crate::{
     Message,
 };
 use digest::Digest;
-use heapless::consts::U16;
 
-/// Veriform decoder.
+/// Proofbuf decoder.
 ///
 /// This type contains message decoding state and also performs Verihash
 /// computation.
@@ -33,7 +32,7 @@ use heapless::consts::U16;
 /// It's intended to be used in conjunction with the [`Message`] trait.
 pub struct Decoder<D: Digest> {
     /// Stack of message decoders (max nesting depth 16)
-    stack: heapless::Vec<message::Decoder<D>, U16>,
+    stack: heapless::Vec<message::Decoder<D>, 16>,
 
     /// Sequence decoder if we're presently decoding a sequence
     // TODO(tarcieri): support nested sequences?
@@ -57,13 +56,10 @@ where
     /// Fill the provided slice with the digest of the message if it fits
     // TODO(tarcieri): find a better way to handle generic digest sizes
     pub fn fill_digest(&mut self, output: &mut [u8]) -> Result<(), Error> {
-        let digest = self
-            .peek()
-            .compute_digest()?
-            .ok_or_else(|| error::Kind::Hashing)?;
+        let digest = self.peek().compute_digest()?.ok_or(error::Kind::Hashing)?;
 
         if digest.len() != output.len() {
-            return Err(error::Kind::Hashing)?;
+            return Err(error::Kind::Hashing.into());
         }
 
         output.copy_from_slice(&digest);

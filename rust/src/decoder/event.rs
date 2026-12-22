@@ -1,8 +1,8 @@
-//! Events emitted by Veriform's decoder
+//! Events emitted by Proofbuf's decoder
 
 use crate::field::{Header, WireType};
 
-/// Events emitted by Veriform's decoder
+/// Events emitted by Proofbuf's decoder
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Event<'a> {
     /// Consumed field header with the given tag and wire type

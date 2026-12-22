@@ -1,4 +1,4 @@
-//! Veriform sequence decoder
+//! Proofbuf sequence decoder
 
 use super::{hasher::Hasher, state::State};
 use crate::{
@@ -111,7 +111,7 @@ where
                 hasher.hash_event(event)?;
             }
 
-            self.transition(&event);
+            self.transition(event);
         }
 
         Ok(maybe_event)
@@ -169,7 +169,7 @@ where
     }
 }
 
-#[cfg(all(test, features = "sha2"))]
+#[cfg(all(test, feature = "sha2"))]
 mod tests {
     use super::{Decodable, Decoder, WireType};
     use sha2::Sha256;

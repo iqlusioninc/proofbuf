@@ -1,15 +1,12 @@
-//! Integration tests for `veriform_derive`
+//! Integration tests for `proofbuf_derive`
 
-use heapless::{
-    consts::{U1024, U8},
-    Vec,
-};
-use veriform::{Decoder, Message};
+use heapless::Vec;
+use proofbuf::{Decoder, Message};
 
 /// Buffer type.
 ///
 /// Using `heapless::Vec` lets us test on `no_std`.
-type Buffer = Vec<u8, U1024>;
+type Buffer = Vec<u8, 1024>;
 
 /// Create a new buffer for encoding tests
 pub fn new_buffer() -> Buffer {
@@ -62,10 +59,10 @@ pub struct ExampleStruct {
     pub sint64_field: i64,
 
     #[field(tag = 2, wire_type = "sequence", critical = true, max = 8)]
-    pub msg_sequence_field: heapless::Vec<ExampleEnum, U8>,
+    pub msg_sequence_field: heapless::Vec<ExampleEnum, 8>,
 
     #[digest(alg = "sha256")]
-    pub digest: Option<veriform::Sha256Digest>,
+    pub digest: Option<proofbuf::Sha256Digest>,
 }
 
 impl Default for ExampleStruct {

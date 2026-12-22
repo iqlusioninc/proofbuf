@@ -1,4 +1,4 @@
-//! Veriform message decoder
+//! Proofbuf message decoder
 
 mod body;
 mod decoder;

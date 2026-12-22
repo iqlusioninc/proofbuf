@@ -1,6 +1,6 @@
 //! TAI64(N) (Temps Atomique International) timestamps
 //!
-//! In Veriform these are encoded as:
+//! In Proofbuf these are encoded as:
 //!
 //! ```text
 //! message Timestamp {
@@ -27,7 +27,7 @@ impl Message for Timestamp {
         let secs: u64 = decoder.decode(0, &mut input)?;
         let nanos: u64 = decoder.decode(1, &mut input)?;
 
-        if nanos > core::u32::MAX as u64 {
+        if nanos > u32::MAX as u64 {
             return Err(error::Kind::Length.into());
         }
 

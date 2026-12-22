@@ -1,4 +1,4 @@
-//! Veriform wire types
+//! Proofbuf wire types
 
 pub use crate::{
     error::{self, Error},
@@ -6,7 +6,7 @@ pub use crate::{
 };
 use core::convert::TryFrom;
 
-/// Wire type identifiers for Veriform types
+/// Wire type identifiers for Proofbuf types
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u64)]
 pub enum WireType {
@@ -28,7 +28,7 @@ pub enum WireType {
     /// Unicode string
     String = 5,
 
-    /// Nested Veriform message
+    /// Nested Proofbuf message
     Message = 6,
 
     /// Sequences
@@ -44,10 +44,10 @@ impl WireType {
 
     /// Is this a dynamically-sized [`WireType`]?
     pub fn is_dynamically_sized(self) -> bool {
-        match self {
-            WireType::Bytes | WireType::String | WireType::Message | WireType::Sequence => true,
-            _ => false,
-        }
+        matches!(
+            self,
+            WireType::Bytes | WireType::String | WireType::Message | WireType::Sequence
+        )
     }
 
     /// Convert a [`WireType`] to a byte representation
@@ -57,7 +57,7 @@ impl WireType {
 
     /// Create a decoding error for this given wire type.
     ///
-    /// This method is primarily intended to be used by `veriform_derive`.
+    /// This method is primarily intended to be used by `proofbuf_derive`.
     pub fn decoding_error(self) -> Error {
         error::Kind::Decode {
             element: Element::Value,
