@@ -16,7 +16,7 @@ keywords      = ["hashing", "merkle", "protobuf", "signatures", "serialization"]
 proc-macro = true
 
 [dependencies]
-darling = "0.12"
+darling = "0.24"
 proc-macro2 = "1"
 quote = "1"
 syn = "1"
