@@ -23,6 +23,19 @@ impl<'a> Encoder<'a> {
         Self { buffer, length: 0 }
     }
 
+    /// Write a boolean. Its wire type carries the value, with no body.
+    pub fn boolean(&mut self, tag: Tag, critical: bool, value: bool) -> Result<(), Error> {
+        self.write_header(
+            tag,
+            critical,
+            if value {
+                WireType::True
+            } else {
+                WireType::False
+            },
+        )
+    }
+
     /// Write a field containing an unsigned 64-bit integer
     pub fn uint64(&mut self, tag: Tag, critical: bool, value: u64) -> Result<(), Error> {
         self.write_header(tag, critical, WireType::UInt64)?;
@@ -147,10 +160,10 @@ impl<'a> Encoder<'a> {
 #[cfg(all(test, feature = "sha2"))]
 mod tests {
     use super::Encoder;
-    use crate::{decoder::Decodable, field::WireType};
-
-    // TODO(tarcieri): rewrite tests with `crate::Decoder`
-    type Decoder = crate::decoder::message::Decoder<sha2::Sha256>;
+    use crate::{
+        Decoder,
+        decoder::{Decode, DecodeRef},
+    };
 
     const EXAMPLE_BYTES: &[u8] = b"foobar";
     const EXAMPLE_STRING: &str = "baz";
@@ -165,38 +178,15 @@ mod tests {
         encoder.bytes(3, false, EXAMPLE_BYTES).unwrap();
         encoder.string(4, false, EXAMPLE_STRING).unwrap();
 
-        let length = encoder.finish().len();
-        let mut message = &buffer[..length];
-
-        let mut decoder = Decoder::new();
-        let header = decoder.decode_header(&mut message).unwrap();
-        assert_eq!(header.tag, 1);
-        assert_eq!(header.wire_type, WireType::UInt64);
-
-        let value = decoder.decode_uint64(&mut message).unwrap();
+        let mut decoder = Decoder::from_bytes(encoder.finish());
+        let value: u64 = decoder.decode(1).unwrap();
         assert_eq!(value, 42);
-
-        let header = decoder.decode_header(&mut message).unwrap();
-        assert_eq!(header.tag, 2);
-        assert_eq!(header.wire_type, WireType::SInt64);
-
-        let value = decoder.decode_sint64(&mut message).unwrap();
+        let value: i64 = decoder.decode(2).unwrap();
         assert_eq!(value, -1);
-
-        let header = decoder.decode_header(&mut message).unwrap();
-        assert_eq!(header.tag, 3);
-        assert_eq!(header.wire_type, WireType::Bytes);
-
-        let bytes = decoder.decode_bytes(&mut message).unwrap();
+        let bytes: &[u8] = decoder.decode_ref(3).unwrap();
+        let string: &str = decoder.decode_ref(4).unwrap();
+        decoder.finish(()).unwrap();
         assert_eq!(bytes, EXAMPLE_BYTES);
-
-        let header = decoder.decode_header(&mut message).unwrap();
-        assert_eq!(header.tag, 4);
-        assert_eq!(header.wire_type, WireType::String);
-
-        let string = decoder.decode_string(&mut message).unwrap();
         assert_eq!(string, EXAMPLE_STRING);
-
-        assert!(message.is_empty());
     }
 }

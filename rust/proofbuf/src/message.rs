@@ -5,7 +5,7 @@
 //
 // Copyright (c) 2017 Dan Burkert and released under the Apache 2.0 license.
 
-use crate::{Error, decoder::Decoder};
+use crate::{Error, Reader, decoder::Decoder};
 use digest::Digest;
 
 #[cfg(feature = "alloc")]
@@ -18,12 +18,22 @@ use alloc::vec::Vec;
 ///
 /// [`proofbuf::Message`]: https://docs.rs/proofbuf/latest/proofbuf/derive.Message.html
 pub trait Message {
-    /// Decode a Proofbuf message contained in the provided slice using the
-    /// given [`Decoder`].
-    fn decode<D>(decoder: &mut Decoder<D>, input: &[u8]) -> Result<Self, Error>
+    /// Decode one complete message within the current decoder boundary.
+    /// Use [`Decoder::message`] to check completion in manual implementations.
+    fn decode(decoder: &mut Decoder<impl Reader, impl Digest>) -> Result<Self, Error>
     where
-        D: Digest,
         Self: Sized;
+
+    /// Decode a complete slice using the default SHA-256 decoder.
+    #[cfg(feature = "sha2")]
+    fn from_bytes(input: &[u8]) -> Result<Self, Error>
+    where
+        Self: Sized,
+    {
+        let mut decoder = crate::Decoder::from_bytes(input);
+        let value = Self::decode(&mut decoder)?;
+        decoder.finish(value)
+    }
 
     /// Encode this message as Proofbuf into the provided buffer, returning
     /// a slice containing the encoded message on success.

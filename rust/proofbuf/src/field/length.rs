@@ -4,6 +4,11 @@ use super::{Header, Tag, WireType};
 use crate::message::Message;
 use crate::vint64;
 
+/// A boolean occupies only its header. Both wire types have the same width.
+pub fn boolean(tag: Tag) -> usize {
+    header(tag, WireType::False)
+}
+
 /// Compute length of a `uint64` field
 pub fn uint64(tag: Tag, value: u64) -> usize {
     header(tag, WireType::UInt64) + vint64::encoded_len(value)

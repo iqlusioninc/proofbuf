@@ -4,15 +4,42 @@
 
 **Like Protocol Buffers, but for signed data.**
 
-Proofbuf is an experimental binary format for structured data. This crate
-provides a zero-copy decoder, an encoder, and a `Message` derive macro.
-The decoder computes a structured digest as it reads a message. Your
-application handles signing and verification.
+Proofbuf is an experimental binary format for structured data. The decoder
+computes a ValueHash digest as it reads each message. Your application
+handles signing and verification.
 
-```toml
-[dependencies]
-proofbuf = "0.2"
+## Decoding
+
+The reader API in this checkout replaces the separate input argument in
+Proofbuf 0.0.1. For a complete slice, call `Receipt::from_bytes(bytes)?`.
+To inspect the digest or supply your own reader, pass a decoder instead.
+
+```rust
+use proofbuf::{Decoder, Message};
+
+#[derive(Message)]
+struct Receipt {
+    #[field(tag = 0, wire_type = "uint64")]
+    serial: u64,
+}
+
+fn main() -> Result<(), proofbuf::Error> {
+    let mut decoder = Decoder::from_bytes(&[5, 85]);
+    let receipt = Receipt::decode(&mut decoder)?;
+    assert_eq!(receipt.serial, 42);
+
+    let mut digest = [0; 32];
+    decoder.fill_digest(&mut digest)?;
+    Ok(())
+}
 ```
+
+A `Reader` fills byte buffers and reports how many bytes remain. The
+decoder checks field order, keeps reads inside each nested message, and
+rejects trailing data. For a file or socket, use
+`proofbuf::reader::IoReader::new(stream, message_len)` with a known frame
+length. Slice input also supports borrowing bytes and strings directly
+with `DecodeRef`.
 
 The default features include SHA-256 and the derive macro. For `no_std`,
 disable default features and enable `sha2` and `proofbuf_derive`.
@@ -22,7 +49,7 @@ for a working example and the [draft specification] for the design.
 
 ## Copyright
 
-Copyright © 2017-2020 Tony Arcieri
+Copyright © 2017-2026 Tony Arcieri
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.

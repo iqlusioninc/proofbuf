@@ -1,311 +1,308 @@
-//! Proofbuf decoder
+//! Decoding over a bounded [`Reader`].
+//!
+//! A message, its children, and its sequences all use the same reader.
+//! Only the active bounds, field order, and ValueHash state change when
+//! decoding enters a nested value.
 
-pub(crate) mod message;
+mod nested;
 pub mod sequence;
-
-mod decodable;
-mod event;
 mod traits;
-mod vint64;
-
-#[cfg(feature = "log")]
-#[macro_use]
-mod trace;
 
 pub use self::traits::{Decode, DecodeRef, DecodeSeq};
 
-pub(crate) use self::{decodable::Decodable, event::Event};
-
+use self::nested::{Frame, Nested};
 use crate::{
-    Message,
-    error::{self, Error},
-    field::{Tag, WireType},
-    valuehash::DigestOutput,
+    Error, Reader,
+    error::Kind,
+    field::{Header, Tag, WireType},
+    message::Element,
+    string, vint64,
 };
+use core::str;
 use digest::Digest;
 
-/// Proofbuf decoder.
+/// A Proofbuf decoder over a byte source `R` using digest algorithm `D`.
 ///
-/// This type contains message decoding state and also performs ValueHash
-/// computation.
+/// For SHA-256, use the `proofbuf::Decoder<R>` alias. Start with
+/// [`Self::from_bytes`] for a slice or [`Self::new`] for another reader.
+/// Slices support zero-copy [`DecodeRef`]. Any reader can fill caller-owned
+/// buffers with [`Self::read_bytes`] and [`Self::read_string`].
 ///
-/// It's intended to be used in conjunction with the [`Message`] trait.
-pub struct Decoder<D: Digest> {
-    /// Stack of message decoders (max nesting depth 16)
-    stack: heapless::Vec<message::Decoder<D>, 16>,
-
-    /// Sequence decoder if we're presently decoding a sequence
-    // TODO(tarcieri): support nested sequences?
-    seq_decoder: Option<sequence::Decoder<D>>,
+/// Each nested message temporarily narrows the input and starts a fresh
+/// ValueHash. At most 16 messages (including the root) may be active.
+/// An error during decoding invalidates the decoder. Reads never rewind.
+pub struct Decoder<R, D: Digest> {
+    reader: R,
+    position: usize,
+    depth: u8,
+    failed: bool,
+    frame: Frame<D>,
 }
 
-impl<D> Decoder<D>
-where
-    D: Digest,
-{
-    /// Initialize decoder
-    pub fn new() -> Self {
-        let mut stack = heapless::Vec::new();
-        stack.push(message::Decoder::new()).unwrap();
-        Decoder {
-            stack,
-            seq_decoder: None,
+impl<'i, D: Digest> Decoder<&'i [u8], D> {
+    /// Decode directly from a borrowed slice.
+    pub fn from_bytes(bytes: &'i [u8]) -> Self {
+        Self::new(bytes)
+    }
+
+    /// Borrow the payload from the original input, independent of the
+    /// decoder borrow, so subsequent fields can be read while it is live.
+    fn borrow_field(&mut self, tag: Tag, ty: WireType) -> Result<&'i [u8], Error> {
+        let len = self.field_len(tag, ty)?;
+        self.borrow_payload(len)
+    }
+
+    fn borrow_payload(&mut self, len: usize) -> Result<&'i [u8], Error> {
+        let (bytes, tail) = self.reader.split_at_checked(len).ok_or(Kind::Length)?;
+        self.reader = tail;
+        self.position += len;
+        self.frame.hasher.update(bytes);
+        Ok(bytes)
+    }
+}
+
+impl<R: Reader, D: Digest> Decoder<R, D> {
+    /// Take ownership of a reader. Its remaining length bounds the root message.
+    pub fn new(reader: R) -> Self {
+        let frame = Frame::new(reader.remaining_len());
+        Self {
+            reader,
+            frame,
+            position: 0,
+            depth: 1,
+            failed: false,
         }
     }
 
-    /// Fill the provided slice with the digest of the message if it fits
-    // TODO(tarcieri): find a better way to handle generic digest sizes
-    pub fn fill_digest(&mut self, output: &mut [u8]) -> Result<(), Error> {
-        let digest = self.peek().compute_digest()?.ok_or(error::Kind::Hashing)?;
+    /// Bytes in successful reads, including any header read ahead.
+    /// After an I/O error the source itself may have advanced further.
+    pub fn position(&self) -> usize {
+        self.position
+    }
 
-        if digest.len() != output.len() {
-            return Err(error::Kind::Hashing.into());
+    /// Number of unread bytes within the current boundary.
+    pub fn remaining_len(&self) -> usize {
+        self.frame.end - self.position
+    }
+
+    /// Have all fields in the current message been consumed successfully?
+    pub fn is_finished(&self) -> bool {
+        !self.failed && !self.frame.sequence && self.frame.consumed(self.position)
+    }
+
+    /// Check that no bytes or pending fields remain in this message.
+    pub fn ensure_finished(&self) -> Result<(), Error> {
+        self.check_message()?;
+        if !self.frame.consumed(self.position) {
+            return Err(Kind::TrailingData.position(self.position));
         }
-
-        output.copy_from_slice(&digest);
         Ok(())
     }
 
-    /// Get the depth of the pushdown stack
-    #[cfg(feature = "log")]
-    pub(crate) fn depth(&self) -> usize {
-        self.stack.len()
+    /// Return the result only if the entire message was consumed.
+    pub fn finish<T>(self, value: T) -> Result<T, Error> {
+        self.ensure_finished()?;
+        Ok(value)
     }
 
-    /// Push a new message decoder down onto the stack
-    fn push(&mut self) -> Result<(), Error> {
-        self.stack
-            .push(message::Decoder::new())
-            .map_err(|_| error::Kind::NestingDepth.into())
-    }
-
-    /// Pop the message decoder from the stack when we've finished a message.
+    /// Decode a complete message, rejecting ignored fields and trailing bytes.
     ///
-    /// Returns a digest of the nested message if message hashing is enabled.
+    /// Use this in a hand-written [`Message::decode`](crate::Message::decode)
+    /// implementation to propagate errors from field conversions as well as reads.
+    pub fn message<T>(
+        &mut self,
+        f: impl FnOnce(&mut Self) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        self.attempt(|decoder| {
+            let value = f(decoder)?;
+            decoder.ensure_finished()?;
+            Ok(value)
+        })
+    }
+
+    /// Read a tagged, length-delimited message using the same decoder.
     ///
-    /// Panics if the decoder stack underflows.
-    // TODO(tarcieri): panic-free higher-level API, possibly RAII-based?
-    fn pop(&mut self) -> Option<DigestOutput<D>> {
-        self.stack.pop().unwrap().compute_digest().unwrap()
+    /// The callback must consume exactly the child message. The parent
+    /// receives the child's digest only when the callback succeeds.
+    pub fn read_nested<T>(
+        &mut self,
+        tag: Tag,
+        f: impl FnOnce(&mut Self) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        self.attempt(|decoder| {
+            decoder.expect_header(tag, WireType::Message)?;
+            decoder.nested_message(Some(tag), f)
+        })
     }
 
-    /// Peek at the message decoder on the top of the stack
-    fn peek(&mut self) -> &mut message::Decoder<D> {
-        self.stack.last_mut().unwrap()
+    /// Inspect the next field for enum dispatch. Repeated calls return the
+    /// same tag without rereading bytes or hashing the header twice.
+    pub fn peek_tag(&mut self) -> Result<Tag, Error> {
+        self.attempt(|decoder| Ok(decoder.header()?.tag))
     }
 
-    /// Push a sequence decoder
-    // TODO(tarcieri): support nested sequences?
-    fn push_seq(&mut self, wire_type: WireType, length: usize) -> Result<(), Error> {
-        if self.seq_decoder.is_none() {
-            self.seq_decoder = Some(sequence::Decoder::new(wire_type, length));
+    /// Copy the completed message's ValueHash into an exact-sized buffer.
+    pub fn fill_digest(&mut self, out: &mut [u8]) -> Result<(), Error> {
+        self.attempt(|decoder| {
+            decoder.ensure_finished()?;
+            if out.len() != <D as Digest>::output_size() {
+                return Err(Kind::Hashing.into());
+            }
+            out.copy_from_slice(decoder.frame.digest());
             Ok(())
-        } else {
-            Err(error::Kind::NestedSequence.into())
+        })
+    }
+
+    /// Read a bytes field into the start of `out`, returning the filled slice.
+    pub fn read_bytes<'o>(&mut self, tag: Tag, out: &'o mut [u8]) -> Result<&'o [u8], Error> {
+        self.attempt(|decoder| decoder.read_field(tag, WireType::Bytes, out))
+    }
+
+    /// Read a string into `out`, checking UTF-8 and Proofbuf normalization.
+    pub fn read_string<'o>(&mut self, tag: Tag, out: &'o mut [u8]) -> Result<&'o str, Error> {
+        self.attempt(|decoder| canonical_string(decoder.read_field(tag, WireType::String, out)?))
+    }
+
+    fn check_message(&self) -> Result<(), Error> {
+        // A sequence iterator holds the only valid access to its elements.
+        // Forgetting it must never expose those bytes as message fields.
+        if self.failed || self.frame.sequence {
+            return Err(Kind::Failed.position(self.position));
         }
+        Ok(())
     }
 
-    /// Pop the sequence decoder.
-    ///
-    /// Panics if the decoder stack underflows.
-    // TODO(tarcieri): panic-free higher-level API, possibly RAII-based?
-    fn pop_seq(&mut self) -> Option<DigestOutput<D>> {
-        self.seq_decoder.take().unwrap().compute_digest().unwrap()
+    /// Record the first error even when a caller catches it and continues.
+    fn attempt<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T, Error>) -> Result<T, Error> {
+        self.check_message()?;
+        f(self).map_err(|err| self.fail(err))
     }
 
-    /// Peek at the sequence decoder.
-    fn peek_seq(&mut self) -> &mut sequence::Decoder<D> {
-        self.seq_decoder.as_mut().unwrap()
+    fn fail(&mut self, err: Error) -> Error {
+        self.failed = true;
+        err.at_position(self.position)
     }
-}
 
-impl<D> Default for Decoder<D>
-where
-    D: Digest,
-{
-    fn default() -> Self {
-        Self::new()
+    /// All copying reads go through this boundary check. Check before
+    /// touching the reader so even a partial read cannot reach a sibling.
+    fn read<'o>(&mut self, out: &'o mut [u8]) -> Result<&'o [u8], Error> {
+        if self.failed {
+            return Err(Kind::Failed.into());
+        }
+        let len = out.len();
+        if len > self.remaining_len() {
+            return Err(Kind::Length.into());
+        }
+        if len == 0 {
+            return Ok(out);
+        }
+        let bytes = self.reader.read(out)?;
+        if bytes.len() != len {
+            return Err(Kind::Length.into());
+        }
+        self.position += len;
+        Ok(bytes)
     }
-}
 
-impl<D, M> Decode<M> for Decoder<D>
-where
-    D: Digest,
-    M: Message,
-{
-    fn decode(&mut self, tag: Tag, input: &mut &[u8]) -> Result<M, Error> {
-        #[cfg(feature = "log")]
-        begin!(self, "[{}]: msg?", tag);
+    /// Only the first byte is needed to size a vint64. Read the rest
+    /// in one operation and reuse the codec's canonicality checks.
+    fn integer(&mut self) -> Result<u64, Error> {
+        let mut buf = [0; vint64::MAX_BYTES];
+        self.read(&mut buf[..1])?;
+        let len = vint64::decoded_len(buf[0]);
+        if len == 1 {
+            return Ok(u64::from(buf[0] >> 1));
+        }
+        self.read(&mut buf[1..len])?;
+        Ok(vint64::decode(&mut &buf[..len])?)
+    }
 
-        self.peek().expect_header(input, tag, WireType::Message)?;
-        let msg_bytes = self.peek().decode_message(input)?;
-
-        self.push()?;
-        let msg = M::decode(self, msg_bytes)?;
-
-        if let Some(digest) = self.pop() {
-            self.peek().hash_message_digest(tag, &digest)?;
+    fn header(&mut self) -> Result<Header, Error> {
+        if let Some(header) = self.frame.pending {
+            return Ok(header);
         }
 
-        Ok(msg)
+        let header = Header::from(self.integer()?);
+        if self.frame.last_tag.is_some_and(|tag| header.tag <= tag) {
+            return Err(Kind::Order { tag: header.tag }.into());
+        }
+        self.frame.pending = Some(header);
+        Ok(header)
     }
-}
 
-impl<D> Decode<u64> for Decoder<D>
-where
-    D: Digest,
-{
-    fn decode(&mut self, tag: Tag, input: &mut &[u8]) -> Result<u64, Error> {
+    fn take_header(&mut self, tag: Tag, wanted: WireType) -> Result<WireType, Error> {
         #[cfg(feature = "log")]
-        begin!(self, "[{}]: uint64?", tag);
+        log::trace!("depth={} [{}]: {:?}?", self.depth, tag, wanted);
 
-        self.peek().expect_header(input, tag, WireType::UInt64)?;
-        self.peek().decode_uint64(input)
+        let header = self.header()?;
+        if header.tag != tag {
+            return Err(Kind::Decode {
+                element: Element::Tag,
+                wire_type: wanted,
+            }
+            .into());
+        }
+        self.frame.pending = None;
+        self.frame.last_tag = Some(tag);
+        Ok(header.wire_type)
     }
-}
 
-impl<D> Decode<i64> for Decoder<D>
-where
-    D: Digest,
-{
-    fn decode(&mut self, tag: Tag, input: &mut &[u8]) -> Result<i64, Error> {
-        #[cfg(feature = "log")]
-        begin!(self, "[{}]: sint64?", tag);
-
-        self.peek().expect_header(input, tag, WireType::SInt64)?;
-        self.peek().decode_sint64(input)
+    fn expect_header(&mut self, tag: Tag, wanted: WireType) -> Result<(), Error> {
+        let actual = self.take_header(tag, wanted)?;
+        if actual != wanted {
+            return Err(Kind::UnexpectedWireType { actual, wanted }.into());
+        }
+        Ok(())
     }
-}
 
-impl<D> DecodeRef<[u8]> for Decoder<D>
-where
-    D: Digest,
-{
-    fn decode_ref<'a>(&mut self, tag: Tag, input: &mut &'a [u8]) -> Result<&'a [u8], Error> {
-        #[cfg(feature = "log")]
-        begin!(self, "[{}]: bytes?", tag);
-
-        self.peek().expect_header(input, tag, WireType::Bytes)?;
-        self.peek().decode_bytes(input)
+    /// Reject lengths that do not fit on this target or in the current scope.
+    fn checked_len(&self, len: u64, wire_type: WireType) -> Result<usize, Error> {
+        let len = usize::try_from(len).map_err(|_| Kind::Length)?;
+        if len > self.remaining_len() {
+            return Err(Kind::Truncated {
+                remaining: len - self.remaining_len(),
+                wire_type,
+            }
+            .into());
+        }
+        Ok(len)
     }
-}
 
-impl<D> DecodeRef<str> for Decoder<D>
-where
-    D: Digest,
-{
-    fn decode_ref<'a>(&mut self, tag: Tag, input: &mut &'a [u8]) -> Result<&'a str, Error> {
-        #[cfg(feature = "log")]
-        begin!(self, "[{}]: string?", tag);
-
-        self.peek().expect_header(input, tag, WireType::String)?;
-        self.peek().decode_string(input)
+    fn length(&mut self, ty: WireType) -> Result<usize, Error> {
+        let len = self.integer()?;
+        self.checked_len(len, ty)
     }
-}
 
-impl<D, M> DecodeSeq<M, D> for Decoder<D>
-where
-    D: Digest,
-    M: Message,
-{
-    fn decode_seq<'a, 'b>(
-        &'a mut self,
+    fn field_len(&mut self, tag: Tag, ty: WireType) -> Result<usize, Error> {
+        self.expect_header(tag, ty)?;
+        let len = self.length(ty)?;
+        self.frame.hasher.tag(tag);
+        self.frame.hasher.dynamically_sized_value(ty, len);
+        Ok(len)
+    }
+
+    fn read_field<'o>(
+        &mut self,
         tag: Tag,
-        input: &mut &'b [u8],
-    ) -> Result<sequence::Iter<'a, 'b, M, D>, Error> {
-        #[cfg(feature = "log")]
-        begin!(self, "[{}]: seq<msg>?", tag);
+        ty: WireType,
+        out: &'o mut [u8],
+    ) -> Result<&'o [u8], Error> {
+        let len = self.field_len(tag, ty)?;
+        self.read_payload(out.get_mut(..len).ok_or(Kind::Length)?)
+    }
 
-        self.peek().expect_header(input, tag, WireType::Sequence)?;
-        let seq_bytes = self.peek().decode_sequence(WireType::Message, input)?;
-        self.push_seq(WireType::Message, seq_bytes.len())?;
-
-        Ok(sequence::Iter::new(self, tag, seq_bytes))
+    /// Only payload bytes enter the transcript. Lengths use the fixed-width
+    /// representation written by `field_len`, independent of their wire encoding.
+    fn read_payload<'o>(&mut self, out: &'o mut [u8]) -> Result<&'o [u8], Error> {
+        let bytes = self.read(out)?;
+        self.frame.hasher.update(bytes);
+        Ok(bytes)
     }
 }
 
-impl<D> DecodeSeq<u64, D> for Decoder<D>
-where
-    D: Digest,
-{
-    fn decode_seq<'a, 'b>(
-        &'a mut self,
-        tag: Tag,
-        input: &mut &'b [u8],
-    ) -> Result<sequence::Iter<'a, 'b, u64, D>, Error> {
-        #[cfg(feature = "log")]
-        begin!(self, "[{}]: seq<uint64>?", tag);
-
-        self.peek().expect_header(input, tag, WireType::Sequence)?;
-        let seq_bytes = self.peek().decode_sequence(WireType::UInt64, input)?;
-        self.push_seq(WireType::UInt64, seq_bytes.len())?;
-
-        Ok(sequence::Iter::new(self, tag, seq_bytes))
-    }
-}
-
-impl<D> DecodeSeq<i64, D> for Decoder<D>
-where
-    D: Digest,
-{
-    fn decode_seq<'a, 'b>(
-        &'a mut self,
-        tag: Tag,
-        input: &mut &'b [u8],
-    ) -> Result<sequence::Iter<'a, 'b, i64, D>, Error> {
-        #[cfg(feature = "log")]
-        begin!(self, "[{}]: seq<sint64>?", tag);
-
-        self.peek().expect_header(input, tag, WireType::Sequence)?;
-        let seq_bytes = self.peek().decode_sequence(WireType::SInt64, input)?;
-        self.push_seq(WireType::SInt64, seq_bytes.len())?;
-
-        Ok(sequence::Iter::new(self, tag, seq_bytes))
-    }
-}
-
-#[cfg(all(test, feature = "sha2"))]
-mod tests {
-    use super::{Decode, DecodeRef};
-    use crate::Decoder;
-
-    #[test]
-    fn decode_uint64() {
-        let input = [138, 10, 85];
-        let mut input_ref = &input[..];
-
-        let value: u64 = Decoder::new().decode(42, &mut input_ref).unwrap();
-        assert_eq!(value, 42);
-        assert!(input_ref.is_empty());
-    }
-
-    #[test]
-    fn decode_sint64() {
-        let input = [206, 10, 167];
-        let mut input_ref = &input[..];
-
-        let value: i64 = Decoder::new().decode(43, &mut input_ref).unwrap();
-        assert_eq!(value, -42);
-        assert!(input_ref.is_empty());
-    }
-
-    #[test]
-    fn decode_bytes() {
-        let input = [73, 11, 98, 121, 116, 101, 115];
-        let mut input_ref = &input[..];
-
-        let bytes: &[u8] = Decoder::new().decode_ref(2, &mut input_ref).unwrap();
-        assert_eq!(bytes, &[98, 121, 116, 101, 115]);
-        assert!(input_ref.is_empty());
-    }
-
-    #[test]
-    fn decode_string() {
-        let input = [139, 7, 98, 97, 122];
-        let mut input_ref = &input[..];
-
-        let string: &str = Decoder::new().decode_ref(4, &mut input_ref).unwrap();
-        assert_eq!(string, "baz");
-        assert!(input_ref.is_empty());
-    }
+fn canonical_string(bytes: &[u8]) -> Result<&str, Error> {
+    let text = str::from_utf8(bytes).map_err(|e| Kind::Utf8 {
+        valid_up_to: e.valid_up_to(),
+    })?;
+    string::ensure_canonical(text)
 }

@@ -44,8 +44,8 @@ fn enum_round_trip() {
     let encoded_len = example.encode(&mut encoded_buf).unwrap().len();
     encoded_buf.truncate(encoded_len);
 
-    let mut decoder = Decoder::new();
-    let decoded = ExampleEnum::decode(&mut decoder, &encoded_buf).unwrap();
+    let mut decoder = Decoder::from_bytes(&encoded_buf);
+    let decoded = ExampleEnum::decode(&mut decoder).unwrap();
 
     assert_eq!(example, decoded);
 }
@@ -90,8 +90,8 @@ fn struct_round_trip() {
     let encoded_len = example.encode(&mut encoded_buf).unwrap().len();
     encoded_buf.truncate(encoded_len);
 
-    let mut decoder = Decoder::new();
-    let decoded = ExampleStruct::decode(&mut decoder, &encoded_buf).unwrap();
+    let mut decoder = Decoder::from_bytes(&encoded_buf);
+    let decoded = ExampleStruct::decode(&mut decoder).unwrap();
 
     // Expected digest
     example.digest = Some([
@@ -100,4 +100,96 @@ fn struct_round_trip() {
     ]);
 
     assert_eq!(example, decoded);
+}
+
+#[test]
+fn reject_trailing_bytes() {
+    let mut decoder = Decoder::from_bytes(&[1]);
+    let err = EmptyStruct::decode(&mut decoder).unwrap_err();
+    assert_eq!(err.kind(), proofbuf::error::Kind::TrailingData);
+    assert!(decoder.ensure_finished().is_err());
+
+    // An empty variant must also consume its complete nested body.
+    assert!(ExampleEnum::from_bytes(&[45, 3, 1]).is_err());
+    assert!(ExampleEnum::from_bytes(&[45, 1, 1]).is_err());
+    assert_eq!(
+        ExampleEnum::from_bytes(&[45, 1]).unwrap(),
+        ExampleEnum::MessageVariant(EmptyStruct {})
+    );
+}
+
+#[test]
+fn empty_and_nested_sequences() {
+    #[derive(Message, Debug, Eq, PartialEq)]
+    struct Batch {
+        #[field(tag = 0, wire_type = "sequence")]
+        messages: Vec<ExampleStruct, 2>,
+    }
+
+    let mut messages = Vec::new();
+    messages
+        .push(ExampleStruct {
+            msg_sequence_field: Vec::new(),
+            ..ExampleStruct::default()
+        })
+        .unwrap();
+    messages.push(ExampleStruct::default()).unwrap();
+    let batch = Batch { messages };
+    let mut buf = new_buffer();
+    let bytes = batch.encode(&mut buf).unwrap();
+    let decoded = Batch::from_bytes(bytes).unwrap();
+    assert!(decoded.messages[0].msg_sequence_field.is_empty());
+    assert_eq!(
+        decoded.messages[1].msg_sequence_field,
+        batch.messages[1].msg_sequence_field
+    );
+    assert!(decoded.messages[0].digest.is_some());
+    assert_ne!(decoded.messages[0].digest, decoded.messages[1].digest);
+}
+
+#[test]
+fn fixed_and_bounded_storage() {
+    #[derive(Message, Debug, Eq, PartialEq)]
+    struct Record {
+        #[field(tag = 0, wire_type = "bool")]
+        active: bool,
+        #[field(tag = 1, wire_type = "bytes")]
+        id: [u8; 4],
+        #[field(tag = 2, wire_type = "bytes")]
+        data: Vec<u8, 3>,
+        #[field(tag = 3, wire_type = "string")]
+        name: heapless::String<8>,
+    }
+
+    let mut buf = [0; 32];
+    for active in [false, true] {
+        let record = Record {
+            active,
+            id: [1, 2, 3, 4],
+            data: Vec::from_slice(b"abc").unwrap(),
+            name: heapless::String::try_from("test").unwrap(),
+        };
+        let bytes = record.encode(&mut buf).unwrap();
+        assert_eq!(bytes.len(), record.encoded_len());
+        assert_eq!(Record::from_bytes(bytes).unwrap(), record);
+    }
+    assert!(ExampleEnum::from_bytes(&[9, 3, 42]).is_err());
+}
+
+#[cfg(feature = "std")]
+#[test]
+fn enum_sequence_from_short_reads() {
+    use proofbuf::reader::IoReader;
+    use std::io::Read;
+
+    let mut buf = new_buffer();
+    let bytes = ExampleStruct::default().encode(&mut buf).unwrap();
+    let expected = ExampleStruct::from_bytes(bytes).unwrap();
+    for split in 0..=bytes.len() {
+        let (left, right) = bytes.split_at(split);
+        let reader = IoReader::new(left.chain(right), bytes.len());
+        let mut decoder = Decoder::new(reader);
+        assert_eq!(ExampleStruct::decode(&mut decoder).unwrap(), expected);
+        decoder.finish(()).unwrap();
+    }
 }

@@ -24,28 +24,15 @@ impl Error {
         self.kind
     }
 
-    /// Get the position inside of the message where the error occurred
-    /// (if available)
-    ///
-    /// NOTE: support for this is an unreliable work-in-progress. Most of the
-    /// time this will return `None`.
+    /// Absolute offset in the decoder input, when available.
     pub fn position(self) -> Option<usize> {
         self.position
     }
 
-    /// Extend the position within a message (for nested messages)
-    // TODO(tarcieri): remove `#[allow(dead_code)]` attrs once this method is used
-    #[allow(dead_code)]
-    pub(crate) fn extend_position(self, pos: usize) -> Self {
-        let new_position = self
-            .position
-            .map(|old_pos| old_pos.checked_add(pos).unwrap())
-            .unwrap_or(pos);
-
-        Self {
-            kind: self.kind,
-            position: Some(new_position),
-        }
+    /// Preserve the original offset as errors propagate through enclosing scopes.
+    pub(crate) fn at_position(mut self, position: usize) -> Self {
+        self.position.get_or_insert(position);
+        self
     }
 }
 
@@ -67,8 +54,7 @@ impl From<vint64::Error> for Error {
     }
 }
 
-#[cfg(feature = "std")]
-impl std::error::Error for Error {}
+impl core::error::Error for Error {}
 
 /// Kinds of errors
 #[derive(Copy, Clone, Debug, Display, Eq, PartialEq)]
@@ -104,14 +90,15 @@ pub enum Kind {
     /// invalid wire type
     InvalidWireType,
 
+    /// input error: {0}
+    #[cfg(feature = "std")]
+    Io(std::io::ErrorKind),
+
     /// bad length
     Length,
 
     /// maximum message nesting depth exceeded
     NestingDepth,
-
-    /// nested sequences not presently allowed
-    NestedSequence,
 
     /// field {tag:?} is out-of-order
     Order {
