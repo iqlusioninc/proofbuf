@@ -66,7 +66,7 @@ wire format, digest computation, and API.
 
 ## Copyright
 
-Copyright © 2017-2020 Tony Arcieri
+Copyright © 2017-2026 Tony Arcieri
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
