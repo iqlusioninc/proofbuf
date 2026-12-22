@@ -1,0 +1,26 @@
+[package]
+name          = "proofbuf_derive"
+description   = "Derive the Message trait for Proofbuf structs and enums"
+version       = "0.2.0"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/proofbuf_derive"
+readme        = "README.md"
+edition.workspace = true
+rust-version.workspace = true
+categories    = ["authentication", "cryptography", "encoding"]
+keywords      = ["hashing", "merkle", "protobuf", "signatures", "serialization"]
+
+[lib]
+proc-macro = true
+
+[dependencies]
+darling = "0.24"
+proc-macro2 = "1"
+quote = "1"
+syn = "3"
+synstructure = "0.14"
+
+[package.metadata.docs.rs]
+rustdoc-args = ["--document-private-items"] # Document all modules

@@ -1,0 +1,46 @@
+[package]
+name          = "proofbuf"
+description   = "Like Protocol Buffers, but for signed data"
+version       = "0.0.1"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/proofbuf"
+categories    = ["authentication", "cryptography", "encoding"]
+keywords      = ["hashing", "merkle", "protobuf", "signatures", "serialization"]
+readme        = "README.md"
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+digest = { version = "0.11", default-features = false }
+displaydoc = { version = "0.2", default-features = false }
+heapless = "0.9.4"
+log = { version = "0.4", optional = true }
+proofbuf_derive = { version = "0.2", optional = true, path = "../proofbuf_derive" }
+sha2 = { version = "0.11", optional = true, default-features = false }
+tai64 = { version = "4", optional = true, default-features = false }
+uuid = { version = "1", optional = true, default-features = false }
+
+[features]
+default = ["builtins-std", "sha2", "proofbuf_derive"]
+alloc = []
+builtins = ["tai64", "uuid"]
+builtins-std = ["std", "tai64/std", "uuid/std"]
+std = ["alloc"]
+
+[[test]]
+name = "derive"
+required-features = ["proofbuf_derive", "sha2"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[dev-dependencies]
+criterion = { version = "0.8", default-features = false }
+proptest = "1"
+
+[[bench]]
+name = "vint64"
+harness = false

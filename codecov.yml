@@ -1,6 +1,6 @@
 coverage:
   ignore:
-    - "rust/derive/src/*.rs"
+    - "rust/proofbuf_derive/src/*.rs"
   status:
     project:
       default:
