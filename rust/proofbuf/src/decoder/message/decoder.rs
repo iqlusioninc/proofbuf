@@ -6,7 +6,7 @@ use crate::{
     error::{self, Error},
     field::{Header, Tag, WireType},
     message::Element,
-    verihash::DigestOutput,
+    valuehash::DigestOutput,
 };
 use core::fmt::{self, Debug};
 use digest::Digest;
@@ -23,7 +23,7 @@ pub(crate) struct Decoder<D: Digest> {
     /// Current state of the decoder (or `None` if an error occurred)
     state: Option<State>,
 
-    /// Verihash message hasher
+    /// ValueHash message hasher
     hasher: Option<Hasher<D>>,
 
     /// Cached output digest
@@ -140,7 +140,7 @@ where
         Ok(())
     }
 
-    /// Compute a Verihash digest of the message we're decoding.
+    /// Compute a ValueHash digest of the message we're decoding.
     ///
     /// This method is invoked from proc macro-generated code in order to
     /// store the digests of (potentially inner) messages at deserialization

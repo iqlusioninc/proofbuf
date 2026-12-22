@@ -2,7 +2,7 @@
 //!
 //! This experimental format lets a decoder hash structured data as it reads it.
 //! An application can sign or verify the resulting digest. See the
-//! [draft specification] for the wire format and the Verihash algorithm.
+//! [draft specification] for the wire format and the ValueHash algorithm.
 //!
 //! The [`Message` trait](trait@Message) provides encoding and decoding.
 //! The default `proofbuf_derive` feature lets you derive it for structs and
@@ -58,7 +58,7 @@ pub mod error;
 pub mod field;
 pub mod message;
 mod string;
-mod verihash;
+mod valuehash;
 
 #[cfg(feature = "proofbuf_derive")]
 pub mod derive_helpers;
