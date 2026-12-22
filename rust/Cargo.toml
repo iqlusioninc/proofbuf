@@ -18,7 +18,7 @@ displaydoc = { version = "0.2", default-features = false }
 heapless = "0.9.4"
 log = { version = "0.4", optional = true }
 proofbuf_derive = { version = "0.2", optional = true, path = "derive" }
-sha2 = { version = "0.9", optional = true, default-features = false }
+sha2 = { version = "0.10", optional = true, default-features = false }
 tai64 = { version = "3", optional = true, default-features = false }
 uuid = { version = "0.8", optional = true, default-features = false }
 vint64 = { version = "1", path = "vint64" }
