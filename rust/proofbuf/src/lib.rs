@@ -25,12 +25,18 @@
 //! let receipt = Receipt { serial: 42, digest: None };
 //! let mut buffer = [0; 32];
 //! let bytes = receipt.encode(&mut buffer)?;
-//! let decoded = Receipt::decode(&mut Decoder::new(), bytes)?;
+//! let mut decoder = Decoder::from_bytes(bytes);
+//! let decoded = Receipt::decode(&mut decoder)?;
 //! assert_eq!(decoded.serial, 42);
 //! assert!(decoded.digest.is_some());
 //! # }
 //! # Ok::<(), proofbuf::Error>(())
 //! ```
+//!
+//! [`Reader`] supplies bytes. The [decoder](decoder::Decoder) owns the reader,
+//! enforces message boundaries, and computes each nested digest. Use
+//! [`DecodeRef`](decoder::DecodeRef) to borrow from slices. With `std`,
+//! `reader::IoReader` adapts a known-length frame from `std::io::Read`.
 //!
 //! Disable default features for `no_std`. Enable `sha2` and `proofbuf_derive`
 //! to use the example above without a heap. The `builtins` feature adds
@@ -57,6 +63,7 @@ pub mod encoder;
 pub mod error;
 pub mod field;
 pub mod message;
+pub mod reader;
 mod string;
 mod valuehash;
 
@@ -68,12 +75,12 @@ pub use digest;
 
 pub mod vint64;
 
-pub use crate::{encoder::Encoder, error::Error, message::Message};
+pub use crate::{encoder::Encoder, error::Error, message::Message, reader::Reader};
 
 /// Proofbuf decoder with the default SHA-256 hash
 #[cfg(feature = "sha2")]
 #[cfg_attr(docsrs, doc(cfg(feature = "sha2")))]
-pub type Decoder = decoder::Decoder<sha2::Sha256>;
+pub type Decoder<R> = decoder::Decoder<R, sha2::Sha256>;
 
 /// SHA-256 digests
 #[cfg(feature = "sha2")]

@@ -4,15 +4,15 @@
 //!
 //! ```text
 //! message Timestamp {
-//!     secs[0]: !bytes(size = 8),
-//!     nanos[1]: bytes(size = 4)
+//!     secs![0]: uint64,
+//!     nanos[1]: uint64
 //! }
 //! ```
 
 pub use tai64::Tai64N as Timestamp;
 
 use crate::{
-    Encoder, Message,
+    Encoder, Message, Reader,
     decoder::{Decode, Decoder},
     digest::Digest,
     error::{self, Error},
@@ -21,21 +21,20 @@ use crate::{
 use core::convert::TryInto;
 
 impl Message for Timestamp {
-    fn decode<D>(decoder: &mut Decoder<D>, mut input: &[u8]) -> Result<Self, Error>
-    where
-        D: Digest,
-    {
-        let secs: u64 = decoder.decode(0, &mut input)?;
-        let nanos: u64 = decoder.decode(1, &mut input)?;
+    fn decode(decoder: &mut Decoder<impl Reader, impl Digest>) -> Result<Self, Error> {
+        decoder.message(|decoder| {
+            let secs: u64 = decoder.decode(0)?;
+            let nanos: u64 = decoder.decode(1)?;
 
-        if nanos > u32::MAX as u64 {
-            return Err(error::Kind::Length.into());
-        }
+            if nanos > u32::MAX as u64 {
+                return Err(error::Kind::Length.into());
+            }
 
-        let mut bytes = [0u8; 12];
-        bytes[..8].copy_from_slice(&secs.to_le_bytes());
-        bytes[8..].copy_from_slice(&(nanos as u32).to_le_bytes());
-        bytes.try_into().map_err(|_| error::Kind::Builtin.into())
+            let mut bytes = [0u8; 12];
+            bytes[..8].copy_from_slice(&secs.to_le_bytes());
+            bytes[8..].copy_from_slice(&(nanos as u32).to_le_bytes());
+            bytes.try_into().map_err(|_| error::Kind::Builtin.into())
+        })
     }
 
     fn encode<'a>(&self, buffer: &'a mut [u8]) -> Result<&'a [u8], Error> {

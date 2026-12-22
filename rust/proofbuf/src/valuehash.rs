@@ -1,7 +1,5 @@
 //! ValueHash core hashing primitives
 
-// TODO(tarcieri): refactor/DRY out message/sequence hashers into this module
-
 use crate::field::{Tag, WireType};
 use digest::Digest;
 

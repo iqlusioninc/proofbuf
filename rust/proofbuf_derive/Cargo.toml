@@ -1,7 +1,7 @@
 [package]
 name          = "proofbuf_derive"
 description   = "Derive the Message trait for Proofbuf structs and enums"
-version       = "0.2.0"
+version       = "0.3.0-pre.0"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true

@@ -75,30 +75,8 @@ impl DeriveEnum {
     /// Derive a match arm of an enum `decode` method
     fn derive_decode_match_arm(&mut self, name: &Ident, attrs: &field::Attrs) {
         let tag = attrs.tag();
-        let wire_type = attrs.wire_type();
-
-        let decode_variant = if wire_type.is_ref_type() {
-            let ty = wire_type.rust_type().unwrap();
-            quote! {
-                let field: #ty = decoder.decode_ref(#tag, &mut input)?;
-                field
-                    .try_into()
-                    .map(Self::#name)
-                    .map_err(|_| ::proofbuf::field::WireType::Bytes.decoding_error())
-            }
-        } else if wire_type.is_sequence() {
-            todo!();
-        } else {
-            quote! {
-                decoder.decode(#tag, &mut input).map(Self::#name)
-            }
-        };
-
-        let match_arm = quote! {
-            #tag => { #decode_variant }
-        };
-
-        match_arm.to_tokens(&mut self.decode_body);
+        let decode = decode_field(attrs);
+        quote! { #tag => (#decode).map(Self::#name), }.to_tokens(&mut self.decode_body);
     }
 
     /// Finish deriving an enum
@@ -109,25 +87,16 @@ impl DeriveEnum {
 
         s.gen_impl(quote! {
             gen impl ::proofbuf::Message for @Self {
-                fn decode<D>(
-                    decoder: &mut ::proofbuf::decoder::Decoder<D>,
-                    mut input: &[u8]
-                ) -> Result<Self, ::proofbuf::Error>
-                where
-                    D: ::proofbuf::digest::Digest,
-                {
+                fn decode(
+                    decoder: &mut ::proofbuf::decoder::Decoder<impl ::proofbuf::Reader, impl ::proofbuf::digest::Digest>
+                ) -> Result<Self, ::proofbuf::Error> {
                     #[allow(unused_imports)]
-                    use core::convert::TryInto;
-                    #[allow(unused_imports)]
-                    use ::proofbuf::decoder::{Decode, DecodeRef};
+                    use ::proofbuf::decoder::Decode as _;
 
-                    let msg = match ::proofbuf::derive_helpers::decode_tag(input)? {
+                    decoder.message(|decoder| match decoder.peek_tag()? {
                         #decode_body
                         tag => Err(::proofbuf::derive_helpers::unknown_tag(tag))
-                    }?;
-
-                    ::proofbuf::derive_helpers::check_input_consumed(input)?;
-                    Ok(msg)
+                    })
                 }
 
                 fn encode<'a>(
@@ -156,9 +125,6 @@ impl DeriveEnum {
 /// Derive `Message` on a struct
 // TODO(tarcieri): make sure tags are in the right order and digest is the last field
 struct DeriveStruct {
-    /// Body of `Message::decode()` in-progress for a struct
-    decode_body: TokenStream,
-
     /// Instantiation of the struct at the end of `Message::decode()`
     inst_body: TokenStream,
 
@@ -174,7 +140,6 @@ impl DeriveStruct {
         assert_eq!(s.variants().len(), 1, "expected one variant");
 
         let mut state = Self {
-            decode_body: TokenStream::new(),
             inst_body: TokenStream::new(),
             encode_body: TokenStream::new(),
             encoded_len_body: quote!(0),
@@ -221,10 +186,8 @@ impl DeriveStruct {
             panic!("error parsing field attributes: {}", e);
         });
 
-        self.derive_decode_field(name, &attrs);
-
-        let inst_field = quote!(#name,);
-        inst_field.to_tokens(&mut self.inst_body);
+        let decode = decode_field(&attrs);
+        quote!(#name: #decode?,).to_tokens(&mut self.inst_body);
 
         let enc_field = encode_field(binding, &attrs);
         let enc_field_with_semicolon = quote!(#enc_field;);
@@ -233,39 +196,6 @@ impl DeriveStruct {
         let enc_field_len = encoded_len_for_field(binding, &attrs);
         let enc_field_len_with_plus = quote!(+ #enc_field_len);
         enc_field_len_with_plus.to_tokens(&mut self.encoded_len_body);
-    }
-
-    /// Derive a match arm of an struct `decode` method
-    fn derive_decode_field(&mut self, name: &Ident, attrs: &field::Attrs) {
-        let tag = attrs.tag();
-        let wire_type = attrs.wire_type();
-
-        match wire_type.rust_type() {
-            Some(ty) => {
-                if wire_type.is_ref_type() {
-                    quote! { let #name: #ty = decoder.decode_ref(#tag, &mut input)?; }
-                } else {
-                    quote! { let #name: #ty = decoder.decode(#tag, &mut input)?; }
-                }
-            }
-            None => {
-                if wire_type.is_message() {
-                    quote! { let #name = decoder.decode(#tag, &mut input)?; }
-                } else if wire_type.is_sequence() {
-                    // TODO(tarcieri): hoist more of this into a `derive_helper` function?
-                    quote! {
-                        let #name = ::proofbuf::derive_helpers::decode_message_seq(
-                            decoder,
-                            #tag,
-                            &mut input
-                        )?;
-                    }
-                } else {
-                    unreachable!();
-                }
-            }
-        }
-        .to_tokens(&mut self.decode_body);
     }
 
     /// Derive handling for a `#[digest(...)]` member of a struct
@@ -284,39 +214,33 @@ impl DeriveStruct {
 
     /// Derive computing a SHA-256 digest of a message
     fn derive_sha256_digest(&mut self, name: &Ident) {
-        let fill_digest = quote! {
-            let mut #name = ::proofbuf::Sha256Digest::default();
-            decoder.fill_digest(&mut #name)?;
-        };
-
-        fill_digest.to_tokens(&mut self.decode_body);
-
-        let inst_field = quote!(#name: Some(#name),);
-        inst_field.to_tokens(&mut self.inst_body);
+        quote! {
+            #name: {
+                let mut digest = ::proofbuf::Sha256Digest::default();
+                decoder.fill_digest(&mut digest)?;
+                Some(digest)
+            },
+        }
+        .to_tokens(&mut self.inst_body);
     }
 
     /// Finish deriving a struct
     fn finish(self, s: &Structure<'_>, pattern: TokenStream) -> TokenStream {
-        let decode_body = self.decode_body;
         let inst_body = self.inst_body;
         let encode_body = self.encode_body;
         let encoded_len_body = self.encoded_len_body;
 
         s.gen_impl(quote! {
             gen impl ::proofbuf::Message for @Self {
-                fn decode<D>(
-                    decoder: &mut ::proofbuf::decoder::Decoder<D>,
-                    mut input: &[u8]
-                ) -> Result<Self, ::proofbuf::Error>
-                where
-                    D: ::proofbuf::digest::Digest,
-                {
+                fn decode(
+                    decoder: &mut ::proofbuf::decoder::Decoder<impl ::proofbuf::Reader, impl ::proofbuf::digest::Digest>
+                ) -> Result<Self, ::proofbuf::Error> {
                     #[allow(unused_imports)]
-                    use ::proofbuf::decoder::{Decode, DecodeRef};
+                    use ::proofbuf::decoder::Decode as _;
 
-                    #decode_body
-
-                    Ok(Self { #inst_body })
+                    decoder.message(|decoder| {
+                        Ok(Self { #inst_body })
+                    })
                 }
 
                 fn encode<'a>(
@@ -342,6 +266,17 @@ impl DeriveStruct {
     }
 }
 
+/// Decode the next field directly from the reader. The destination type
+/// selects storage for bytes and strings, including fixed-size arrays.
+fn decode_field(attrs: &field::Attrs) -> TokenStream {
+    let tag = attrs.tag();
+    match attrs.wire_type() {
+        WireType::Sequence => quote!(::proofbuf::derive_helpers::decode_message_seq(decoder, #tag)),
+        WireType::Message => quote!(decoder.read_nested(#tag, ::proofbuf::Message::decode)),
+        _ => quote!(decoder.decode(#tag)),
+    }
+}
+
 /// Parse the name of a field
 fn parse_field_name(field: &Field) -> &Ident {
     field
@@ -356,7 +291,7 @@ fn encode_field(binding: &Ident, attrs: &field::Attrs) -> TokenStream {
     let critical = attrs.is_critical();
 
     match attrs.wire_type() {
-        WireType::Bool => todo!(),
+        WireType::Bool => quote! { encoder.boolean(#tag, #critical, *#binding)? },
         WireType::UInt64 => quote! { encoder.uint64(#tag, #critical, *#binding)? },
         WireType::SInt64 => quote! { encoder.sint64(#tag, #critical, *#binding)? },
         WireType::Bytes => quote! { encoder.bytes(#tag, #critical, #binding)? },
@@ -364,7 +299,7 @@ fn encode_field(binding: &Ident, attrs: &field::Attrs) -> TokenStream {
         WireType::Message => quote! { encoder.message(#tag, #critical, #binding)? },
         WireType::Sequence => quote! {
             // TODO(tarcieri): support other types of sequences besides messages
-            ::proofbuf::derive_helpers::encode_message_seq(&mut encoder, #tag, #critical, #binding)?;
+            ::proofbuf::derive_helpers::encode_message_seq(&mut encoder, #tag, #critical, #binding)?
         },
     }
 }
@@ -374,7 +309,7 @@ fn encoded_len_for_field(binding: &Ident, attrs: &field::Attrs) -> TokenStream {
     let tag = attrs.tag();
 
     match attrs.wire_type() {
-        WireType::Bool => todo!(),
+        WireType::Bool => quote! { ::proofbuf::field::length::boolean(#tag) },
         WireType::UInt64 => quote! { ::proofbuf::field::length::uint64(#tag, *#binding) },
         WireType::SInt64 => quote! { ::proofbuf::field::length::sint64(#tag, *#binding) },
         WireType::Bytes => quote! { ::proofbuf::field::length::bytes(#tag, #binding) },

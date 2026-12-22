@@ -1,8 +1,6 @@
 //! Support for the `#[field(...)]` attribute
 
 use darling::{FromField, FromVariant};
-use proc_macro2::TokenStream;
-use quote::quote;
 use syn::Ident;
 
 /// Parsed `#[field(...)]` attribute.
@@ -122,34 +120,5 @@ impl WireType {
             "sequence" => WireType::Sequence,
             other => panic!("invalid wire type: {}", other),
         }
-    }
-
-    /// Get the Rust type for this token
-    pub fn rust_type(self) -> Option<TokenStream> {
-        let ty = match self {
-            WireType::Bool => quote!(bool),
-            WireType::UInt64 => quote!(u64),
-            WireType::SInt64 => quote!(i64),
-            WireType::Bytes => quote!(&[u8]),
-            WireType::String => quote!(&str),
-            _ => return None,
-        };
-
-        Some(ty)
-    }
-
-    /// Is the underlying Rust type to decode a reference type?
-    pub fn is_ref_type(self) -> bool {
-        self == WireType::Bytes || self == WireType::String
-    }
-
-    /// Is this [`WireType`] a `Message`?
-    pub fn is_message(self) -> bool {
-        self == WireType::Message
-    }
-
-    /// Is this [`WireType`] a `Sequence`?
-    pub fn is_sequence(self) -> bool {
-        self == WireType::Sequence
     }
 }

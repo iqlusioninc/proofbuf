@@ -11,25 +11,16 @@
 pub use uuid::Uuid;
 
 use crate::{
-    Encoder, Message,
-    decoder::{DecodeRef, Decoder},
+    Encoder, Message, Reader,
+    decoder::{Decode, Decoder},
     digest::Digest,
-    error::{self, Error},
+    error::Error,
     field,
 };
-use core::convert::TryInto;
 
 impl Message for Uuid {
-    fn decode<D>(decoder: &mut Decoder<D>, mut input: &[u8]) -> Result<Self, Error>
-    where
-        D: Digest,
-    {
-        let bytes: &[u8] = decoder.decode_ref(0, &mut input)?;
-
-        bytes
-            .try_into()
-            .map(Uuid::from_bytes)
-            .map_err(|_| error::Kind::Builtin.into())
+    fn decode(decoder: &mut Decoder<impl Reader, impl Digest>) -> Result<Self, Error> {
+        decoder.message(|decoder| decoder.decode(0).map(Uuid::from_bytes))
     }
 
     fn encode<'a>(&self, buffer: &'a mut [u8]) -> Result<&'a [u8], Error> {

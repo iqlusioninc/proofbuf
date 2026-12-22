@@ -17,7 +17,7 @@ digest = { version = "0.11", default-features = false }
 displaydoc = { version = "0.2", default-features = false }
 heapless = "0.9.4"
 log = { version = "0.4", optional = true }
-proofbuf_derive = { version = "0.2", optional = true, path = "../proofbuf_derive" }
+proofbuf_derive = { version = "=0.3.0-pre.0", optional = true, path = "../proofbuf_derive" }
 sha2 = { version = "0.11", optional = true, default-features = false }
 tai64 = { version = "4", optional = true, default-features = false }
 uuid = { version = "1", optional = true, default-features = false }
@@ -39,7 +39,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [dev-dependencies]
 criterion = { version = "0.8", default-features = false }
-proptest = "1"
+proptest = { version = "1", default-features = false, features = ["std"] }
 
 [[bench]]
 name = "vint64"
